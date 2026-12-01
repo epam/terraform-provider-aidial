@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+## 0.3.5 - 2026-12-01
+
+### Fixed
+
+- `aidial_model`, `aidial_toolset`, `aidial_interceptor` and `aidial_application`: `features.reasoning_efforts = []` no longer fails apply with "Provider produced inconsistent result after apply ... was cty.SetValEmpty(cty.String), but now null". DIAL Core omits an empty list, and the provider now keeps the configured empty set in state. State that holds null for a configured `[]` shows a one-time in-place `null -> []` diff on the next plan.
+
 ## 0.3.4 - 2026-11-19
 
 ### Changed
