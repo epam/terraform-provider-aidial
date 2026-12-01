@@ -15,7 +15,8 @@
 # Env: CORE_URL (external Core, see above), CORE_VERSION (image tag, default: the tag of openapicore/SOURCE.md), CORE_HOST (default localhost),
 #      CORE_PORT (default 8080), CORE_BIND (publish address, default 0.0.0.0 so
 #      containers can reach it; use 127.0.0.1 to keep it local), CORE_WAIT (seconds, default 120).
-#      DOCKER_HOST selects the Docker daemon.
+#      CONTAINER_ENGINE (podman or docker; default: podman if it works, else docker),
+#      DOCKER_HOST selects the Docker daemon (also the Podman socket when using docker).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,7 +27,37 @@ export CORE_VERSION="${CORE_VERSION:-$DEFAULT_CORE_VERSION}"
 export CORE_PORT="${CORE_PORT:-8080}"
 export CORE_BIND="${CORE_BIND:-0.0.0.0}"
 host="${CORE_HOST:-localhost}"
-compose=(docker compose -f "$root/tests/core/docker-compose.yml")
+
+# Container engine: CONTAINER_ENGINE if set, otherwise the first of podman, docker whose
+# `info` succeeds. Empty when none is usable (the external-Core path below handles that).
+engine="${CONTAINER_ENGINE:-}"
+if [ -z "$engine" ]; then
+  for candidate in podman docker; do
+    if command -v "$candidate" >/dev/null 2>&1 && "$candidate" info >/dev/null 2>&1; then
+      engine="$candidate"
+      break
+    fi
+  done
+elif ! command -v "$engine" >/dev/null 2>&1 || ! "$engine" info >/dev/null 2>&1; then
+  engine=""
+fi
+# `podman compose` may delegate to docker-compose, which talks to the Podman API socket.
+# Point DOCKER_HOST at it (unless set) and start the user socket when it is not running.
+if [ "$engine" = podman ] && [ -z "${DOCKER_HOST:-}" ]; then
+  sock="$(podman info --format '{{.Host.RemoteSocket.Path}}' 2>/dev/null || true)"
+  if [ -n "$sock" ]; then
+    if [ ! -S "$sock" ] && command -v systemctl >/dev/null 2>&1; then
+      systemctl --user start podman.socket >/dev/null 2>&1 || true
+    fi
+    if [ -S "$sock" ]; then
+      export DOCKER_HOST="unix://$sock"
+    else
+      echo "Podman API socket $sock is not running. Start it with:" >&2
+      echo "  systemctl --user enable --now podman.socket   (or: podman system service --time=0 &)" >&2
+    fi
+  fi
+fi
+compose=("${engine:-docker}" compose -f "$root/tests/core/docker-compose.yml")
 
 # Host to reach a Core running on the Docker host from inside a container.
 container_host_gateway() {
@@ -44,15 +75,16 @@ container_host_gateway() {
 }
 
 external="${CORE_URL:-}"
-if [ -z "$external" ] && ! docker info >/dev/null 2>&1; then
+if [ -z "$external" ] && [ -z "$engine" ]; then
   external="http://$(container_host_gateway):${CORE_PORT}"
 fi
 url="${external:-http://${host}:${CORE_PORT}}"
 url="${url%/}"
 
 need_docker() {
-  if ! docker info >/dev/null 2>&1; then
-    echo "No reachable Docker daemon. Set DOCKER_HOST (e.g. tcp://docker:2375 for a docker:dind sidecar)" >&2
+  if [ -z "$engine" ]; then
+    echo "No usable container engine (tried podman, docker; CONTAINER_ENGINE=${CONTAINER_ENGINE:-unset})." >&2
+    echo "Install Podman, or set DOCKER_HOST (e.g. tcp://docker:2375 for a docker:dind sidecar)" >&2
     echo "in ~/devcontainer.env, or run on a host with Docker. See CONTRIBUTING.md \"Testing against a local Core\"." >&2
     exit 1
   fi

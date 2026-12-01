@@ -3,7 +3,7 @@
 # start Core (scripts/core.sh), then validate, plan, apply, null-vs-empty drift check
 # and destroy. Core is stopped on exit. Used locally (make test-integration) and by CI.
 #
-# Env: see scripts/core.sh (CORE_VERSION, CORE_HOST, CORE_PORT, CORE_BIND, DOCKER_HOST).
+# Env: see scripts/core.sh (CORE_VERSION, CORE_HOST, CORE_PORT, CORE_BIND, DOCKER_HOST, CONTAINER_ENGINE).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

@@ -4,7 +4,7 @@
 # apply and destroy. Core is stopped on exit. Used by the CI integration-jwt job.
 #
 # Env: AIDIAL_ID_TOKEN (required: a JWT Core trusts, see tests/core/docker-compose.yml),
-# plus the scripts/core.sh variables (CORE_VERSION, CORE_HOST, CORE_PORT, CORE_BIND, DOCKER_HOST).
+# plus the scripts/core.sh variables (CORE_VERSION, CORE_HOST, CORE_PORT, CORE_BIND, DOCKER_HOST, CONTAINER_ENGINE).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

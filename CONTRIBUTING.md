@@ -160,6 +160,8 @@ The runs create resources with per-run unique paths, but the Core keeps its stat
 
 On a machine with a reachable Docker daemon (not the devcontainer, which has no Docker) and without `CORE_URL`, `make test-integration` and `make testacc` start a fresh Core themselves, run, and remove it. To use an already running Core there instead, set `CORE_URL=http://localhost:8080`. The devcontainer deliberately has no Docker client: any daemon it could control would be a way out of it.
 
+`scripts/core.sh` uses Podman when `podman info` works and falls back to Docker; set `CONTAINER_ENGINE=podman|docker` to force one. `podman compose` needs a compose provider (`podman-compose` 1.3 or newer, or `docker-compose`).
+
 `CORE_VERSION=<tag>` picks the image in both modes. Plain `go test ./...` skips the acceptance tests and needs no Core or Docker. Without a reachable Core or daemon the scripts stop with a message pointing here.
 
 ## Build
