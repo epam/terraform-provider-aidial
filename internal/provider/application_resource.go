@@ -388,7 +388,7 @@ func setApplicationBodyState(ctx context.Context, state *applicationBody, ic *cl
 	}
 	state.DefaultHeaders = headersValue
 
-	features, err := featuresToObject(ctx, ic.Features)
+	features, err := featuresToObject(ctx, state.Features, ic.Features)
 	if err != nil {
 		return err
 	}

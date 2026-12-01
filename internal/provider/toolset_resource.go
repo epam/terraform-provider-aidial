@@ -512,7 +512,7 @@ func setToolsetBodyState(ctx context.Context, state *toolsetBody, ts *client.Too
 	}
 	state.DefaultHeaders = headersValue
 
-	features, err := featuresToObject(ctx, ts.Features)
+	features, err := featuresToObject(ctx, state.Features, ts.Features)
 	if err != nil {
 		return err
 	}

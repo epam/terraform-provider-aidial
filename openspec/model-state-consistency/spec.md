@@ -14,7 +14,7 @@ It SHALL:
 
 - re-read remote state after create/update
 - normalize nested/object-like fields (`features`, `limits`, `pricing`, `upstreams`, `defaults`) to a stable Terraform representation, including explicit null objects/lists when the API omits them
-- normalize set-like fields to a stable Terraform representation when empty — but not uniformly to null: `user_roles`, `dependencies`, `description_keywords`, `input_attachment_types`, `interceptors`, and `fields_hashing_order` normalize to an **explicit empty set** (not null) when the API returns none, while `reasoning_efforts` (nested inside `features`) is the one field that normalizes to an explicit **null** set when empty
+- normalize set-like fields to a stable Terraform representation when empty — but not uniformly to null: `user_roles`, `dependencies`, `description_keywords`, `input_attachment_types`, `interceptors`, and `fields_hashing_order` normalize to an **explicit empty set** (not null) when the API returns none, while `reasoning_efforts` (nested inside `features`) normalizes to an explicit **null** set when empty, except that an explicitly empty prior value (planned or stored `[]`) is kept as an empty set because DIAL Core omits empty lists (planned `[]`, got null is an inconsistent result). The same applies to `aidial_toolset`, `aidial_interceptor` and `aidial_application`, which share the `features` mapping
 - handle API omission of optional fields consistently
 - preserve idempotent plan/apply behavior
 - preserve a known `name` in state; when `name` is not configured, set it from `api_name` on create or import and keep it stable afterwards
@@ -38,6 +38,10 @@ It SHALL:
 #### Scenario: Empty set-like field stored as empty, not null
 - **WHEN** the API returns no values for `user_roles`, `dependencies`, `description_keywords`, `input_attachment_types`, `interceptors`, or `fields_hashing_order`
 - **THEN** state stores an explicit empty set for that attribute, not null — configuring the attribute as `= []` must not produce a perpetual diff against a null value in state
+
+#### Scenario: Empty reasoning_efforts stays empty
+- **WHEN** `features.reasoning_efforts = []` is configured and the API omits the field on read-back
+- **THEN** state keeps an explicit empty set, not null, and the next plan shows no changes; with `reasoning_efforts` unset or null the state stays null
 
 #### Scenario: Omitted name causes no drift
 - **WHEN** `name` is not configured and the model was applied once

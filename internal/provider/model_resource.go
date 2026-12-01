@@ -718,7 +718,7 @@ func setModelState(ctx context.Context, state *modelResourceModel, model *client
 		*list.target = value
 	}
 
-	features, err := featuresToObject(ctx, model.Features)
+	features, err := featuresToObject(ctx, state.Features, model.Features)
 	if err != nil {
 		return err
 	}

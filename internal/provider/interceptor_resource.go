@@ -295,7 +295,7 @@ func setInterceptorBodyState(ctx context.Context, state *interceptorBody, ic *cl
 	}
 	state.DefaultHeaders = headersValue
 
-	features, err := featuresToObject(ctx, ic.Features)
+	features, err := featuresToObject(ctx, state.Features, ic.Features)
 	if err != nil {
 		return err
 	}

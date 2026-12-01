@@ -199,3 +199,38 @@ resource "aidial_model" "t" {
 		},
 	})
 }
+
+// features.reasoning_efforts = [] is omitted by DIAL Core: the empty set must survive apply,
+// import and a follow-up plan without drift.
+func TestAccModel_emptyReasoningEfforts(t *testing.T) {
+	path := accPath(t)
+	cfg := accProviderConfig() + fmt.Sprintf(`
+resource "aidial_model" "t" {
+  bucket       = "platform"
+  path         = %q
+  name         = %q
+  type         = "CHAT"
+  display_name = "acc"
+  endpoint     = "https://example.invalid/v1/chat/completions"
+  features = {
+    allow_resume      = true
+    reasoning_efforts = []
+  }
+}
+`, path, path)
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { accPreCheck(t) },
+		ProtoV6ProviderFactories: accProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg,
+				Check:  resource.TestCheckResourceAttr("aidial_model.t", "features.reasoning_efforts.#", "0"),
+			},
+			{
+				Config:             cfg,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: false,
+			},
+		},
+	})
+}

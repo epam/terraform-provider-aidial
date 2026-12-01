@@ -137,8 +137,11 @@ func featuresFromObject(ctx context.Context, value types.Object) *client.ModelFe
 }
 
 // featuresToObject maps the API features to state; absent features are an
-// explicit null object.
-func featuresToObject(ctx context.Context, features *client.ModelFeatures) (types.Object, error) {
+// explicit null object. prior is the plan (create/update) or existing state
+// (read): the API omits an empty reasoning_efforts, so an explicitly empty
+// prior set is kept, otherwise Terraform reports an inconsistent result
+// (planned [], got null).
+func featuresToObject(ctx context.Context, prior types.Object, features *client.ModelFeatures) (types.Object, error) {
 	if features == nil {
 		return types.ObjectNull(modelFeaturesAttrTypes), nil
 	}
@@ -174,6 +177,8 @@ func featuresToObject(ctx context.Context, features *client.ModelFeatures) (type
 			efforts = types.SetNull(types.StringType)
 		}
 		featureValues["reasoning_efforts"] = efforts
+	} else if priorReasoningEffortsEmpty(prior) {
+		featureValues["reasoning_efforts"] = types.SetValueMust(types.StringType, []attr.Value{})
 	} else {
 		featureValues["reasoning_efforts"] = types.SetNull(types.StringType)
 	}
@@ -313,4 +318,14 @@ func interfacesToMap(ctx context.Context, prior types.Map, api map[string]client
 		return value, fmt.Errorf("failed to set interfaces: %s", diags.Errors()[0].Summary())
 	}
 	return value, nil
+}
+
+// priorReasoningEffortsEmpty reports whether prior.reasoning_efforts is a known,
+// non-null, empty set.
+func priorReasoningEffortsEmpty(prior types.Object) bool {
+	if prior.IsNull() || prior.IsUnknown() {
+		return false
+	}
+	set, ok := prior.Attributes()["reasoning_efforts"].(types.Set)
+	return ok && !set.IsNull() && !set.IsUnknown() && len(set.Elements()) == 0
 }
