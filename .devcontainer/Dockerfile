@@ -86,6 +86,11 @@ RUN curl -fsSL -o /tmp/zizmor.tar.gz "https://github.com/zizmorcore/zizmor/relea
     && tar -xzf /tmp/syft.tar.gz -C /usr/local/bin syft \
     && rm /tmp/zizmor.tar.gz /tmp/goreleaser.tar.gz /tmp/syft.tar.gz
 
+# Never use the SSH agent VS Code forwards from the host: ssh and git ignore it.
+# Push over HTTPS with GH_TOKEN instead (post-create.sh runs `gh auth setup-git`).
+RUN mkdir -p /etc/ssh/ssh_config.d \
+    && printf 'Host *\n  IdentityAgent none\n  IdentitiesOnly yes\n' > /etc/ssh/ssh_config.d/10-no-agent.conf
+
 USER node
 ENV GOPATH=/home/node/go
 WORKDIR /workspaces

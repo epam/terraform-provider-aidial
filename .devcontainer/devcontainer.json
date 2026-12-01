@@ -11,6 +11,7 @@
     "source=${localEnv:HOME}/.claude.json,target=/home/node/.claude.json,type=bind"
   ],
   "remoteUser": "node",
+  "remoteEnv": { "SSH_AUTH_SOCK": null },
   "runArgs": ["--env-file", "${localEnv:HOME}/devcontainer.env", "--add-host=host.docker.internal:host-gateway"],
   "postCreateCommand": "bash .devcontainer/post-create.sh",
   "customizations": {
