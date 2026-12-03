@@ -79,6 +79,7 @@ var (
 
 	appAuthAttrTypes = map[string]attr.Type{
 		"authentication_type":    types.StringType,
+		"discovery_url":          types.StringType,
 		"client_id":              types.StringType,
 		"client_secret":          types.StringType,
 		"authorization_endpoint": types.StringType,
@@ -129,6 +130,7 @@ type appServiceModel struct {
 
 type appAuthModel struct {
 	AuthenticationType    types.String `tfsdk:"authentication_type"`
+	DiscoveryURL          types.String `tfsdk:"discovery_url"`
 	ClientID              types.String `tfsdk:"client_id"`
 	ClientSecret          types.String `tfsdk:"client_secret"`
 	AuthorizationEndpoint types.String `tfsdk:"authorization_endpoint"`
@@ -139,6 +141,19 @@ type appAuthModel struct {
 }
 
 // ---- resource schema ----
+
+// registeredClientString is an auth_settings string DIAL Core may fill in when
+// it registers an OAuth client. The prior value is kept while the service stays
+// OAUTH, because Core 0.50.9 rejects a PUT of such a service that omits it
+// ("Field 'CLIENT_ID' is required"), so the provider sends it again.
+func registeredClientString(description string) schema.StringAttribute {
+	return schema.StringAttribute{
+		Optional:      true,
+		Computed:      true,
+		PlanModifiers: []planmodifier.String{keepRegisteredClientValue{}},
+		Description:   description,
+	}
+}
 
 func applicationNestedResourceAttributes() map[string]schema.Attribute {
 	str := func(description string) schema.StringAttribute {
@@ -257,10 +272,18 @@ func applicationNestedResourceAttributes() map[string]schema.Attribute {
 						Optional:    true,
 						Description: "Authentication settings of the service.",
 						Attributes: map[string]schema.Attribute{
-							"authentication_type":    str("Authentication type: `OAUTH`, `API_KEY`, `NONE` or `DIAL_NATIVE`. DIAL Core validates which other fields it accepts."),
-							"client_id":              str("OAuth client ID."),
-							"authorization_endpoint": str("OAuth authorization endpoint."),
-							"token_endpoint":         str("OAuth token endpoint."),
+							"authentication_type": str("Authentication type: `OAUTH`, `API_KEY`, `NONE` or `DIAL_NATIVE`. DIAL Core validates which other fields it accepts."),
+							"discovery_url": schema.StringAttribute{
+								Optional:      true,
+								Validators:    []validator.String{discoveryURLValidator{}},
+								PlanModifiers: []planmodifier.String{replaceOnDiscoveryURLChange{}},
+								Description: "`OAUTH` only. Absolute `http` or `https` URL DIAL Core reads OAuth metadata from: an MCP server URL, an API that publishes protected resource metadata, or an authorization server issuer. " +
+									"With no `client_id` and `client_secret`, DIAL Core registers an OAuth client itself when the service is created; it needs `toolsets.security.allowedRedirectUris` in its settings and a reachable URL, and registration can take about 30 seconds. " +
+									"Changing the value replaces the application, because DIAL Core 0.50.9 registers a client only on create.",
+							},
+							"client_id":              registeredClientString("OAuth client ID. When DIAL Core registers the client from `discovery_url` it is filled in after apply."),
+							"authorization_endpoint": registeredClientString("OAuth authorization endpoint. Filled in by DIAL Core when it registers the client from `discovery_url`."),
+							"token_endpoint":         registeredClientString("OAuth token endpoint. Filled in by DIAL Core when it registers the client from `discovery_url`."),
 							"scopes_supported":       schema.SetAttribute{Optional: true, ElementType: types.StringType, Description: "OAuth scopes."},
 							"api_key_header":         str("Header that carries the API key."),
 							"client_secret": schema.StringAttribute{
@@ -363,6 +386,7 @@ func applicationNestedDataSourceAttributes() map[string]dsschema.Attribute {
 						Computed: true,
 						Attributes: map[string]dsschema.Attribute{
 							"authentication_type":    str("Authentication type."),
+							"discovery_url":          str("URL DIAL Core reads OAuth metadata from, when the service was configured with one."),
 							"client_id":              str("OAuth client ID."),
 							"authorization_endpoint": str("OAuth authorization endpoint."),
 							"token_endpoint":         str("OAuth token endpoint."),
@@ -714,6 +738,7 @@ func externalServicesFromMap(ctx context.Context, value types.Map) (map[string]c
 			}
 			service.AuthSettings = &client.ApplicationExternalServiceAuth{
 				AuthenticationType:    stringPointer(auth.AuthenticationType),
+				DiscoveryURL:          stringPointer(auth.DiscoveryURL),
 				ClientID:              stringPointer(auth.ClientID),
 				ClientSecret:          stringPointer(auth.ClientSecret),
 				AuthorizationEndpoint: stringPointer(auth.AuthorizationEndpoint),
@@ -761,8 +786,14 @@ func externalServicesToMap(ctx context.Context, prior types.Map, api map[string]
 			if err != nil {
 				return types.MapNull(objType), fmt.Errorf("failed to set external_services[%q].scopes_supported: %w", name, err)
 			}
+			// Core returns [] for a registered client. Unless the configuration
+			// sets an empty set, that is "not set".
+			if len(scopes.Elements()) == 0 && !scopes.IsNull() && !priorScopesEmpty(prior, name) {
+				scopes = types.SetNull(types.StringType)
+			}
 			obj, diags := types.ObjectValue(appAuthAttrTypes, map[string]attr.Value{
 				"authentication_type":    stringValue(settings.AuthenticationType),
+				"discovery_url":          stringValue(settings.DiscoveryURL),
 				"client_id":              stringValue(settings.ClientID),
 				"client_secret":          secret,
 				"authorization_endpoint": stringValue(settings.AuthorizationEndpoint),
@@ -791,4 +822,19 @@ func externalServicesToMap(ctx context.Context, prior types.Map, api map[string]
 		return types.MapNull(objType), fmt.Errorf("failed to build external_services: %s", diags.Errors()[0].Summary())
 	}
 	return value, nil
+}
+
+// priorScopesEmpty reports whether the prior value of the service's
+// scopes_supported is a known empty set, i.e. the configuration asked for [].
+func priorScopesEmpty(prior types.Map, name string) bool {
+	obj, ok := prior.Elements()[name].(types.Object)
+	if !ok || obj.IsNull() || obj.IsUnknown() {
+		return false
+	}
+	auth, ok := obj.Attributes()["auth_settings"].(types.Object)
+	if !ok || auth.IsNull() || auth.IsUnknown() {
+		return false
+	}
+	scopes, ok := auth.Attributes()["scopes_supported"].(types.Set)
+	return ok && !scopes.IsNull() && !scopes.IsUnknown() && len(scopes.Elements()) == 0
 }

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestGetApplicationSuccess(t *testing.T) {
@@ -308,5 +309,54 @@ func TestGetApplicationDecodesNestedFields(t *testing.T) {
 		string(got.ResponsesDefaults) != `{"a":1}` || got.AllowUserExternalServices == nil || !*got.AllowUserExternalServices ||
 		got.Dependencies == nil || got.DescriptionKeywords == nil || got.InputAttachmentTypes == nil || got.MaxInputAttachments == nil {
 		t.Fatalf("simple fields not decoded: %+v", got)
+	}
+}
+
+func TestApplicationExternalServiceDiscoveryURLRoundTrip(t *testing.T) {
+	var gotBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut {
+			body, _ := io.ReadAll(r.Body)
+			_ = json.Unmarshal(body, &gotBody)
+			_, _ = w.Write([]byte(`{"name":"t"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"name":"t","external_services":{"svc":{"auth_settings":{"authentication_type":"OAUTH","discovery_url":"https://d.example","client_id":"cid","authorization_endpoint":"https://d.example/a","token_endpoint":"https://d.example/t","scopes_supported":[],"dynamically_registered":true,"redirect_uri":"https://r"}}}}`))
+	}))
+	defer srv.Close()
+	c := testClient(t, srv)
+
+	url, typ := "https://d.example", "OAUTH"
+	err := c.SaveApplication(context.Background(), "platform", "t", &Application{
+		ExternalServices: map[string]ApplicationExternalService{"svc": {AuthSettings: &ApplicationExternalServiceAuth{AuthenticationType: &typ, DiscoveryURL: &url}}},
+	})
+	if err != nil {
+		t.Fatalf("SaveApplication: %v", err)
+	}
+	auth := gotBody["external_services"].(map[string]any)["svc"].(map[string]any)["auth_settings"].(map[string]any)
+	if auth["discovery_url"] != "https://d.example" {
+		t.Errorf("PUT auth_settings = %v, want discovery_url", auth)
+	}
+	if _, ok := auth["client_id"]; ok {
+		t.Errorf("unset client_id must not be sent: %v", auth)
+	}
+
+	got, err := c.GetApplication(context.Background(), "platform", "t")
+	if err != nil || got == nil {
+		t.Fatalf("GetApplication: %v %v", got, err)
+	}
+	read := got.ExternalServices["svc"].AuthSettings
+	if read.DiscoveryURL == nil || *read.DiscoveryURL != "https://d.example" || read.ClientID == nil || *read.ClientID != "cid" {
+		t.Errorf("read-back = %+v", read)
+	}
+}
+
+func TestRequestTimeoutIsSixtySeconds(t *testing.T) {
+	c, err := NewClient("http://localhost:1", Credentials{APIKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.httpClient.Timeout != 60*time.Second {
+		t.Errorf("timeout = %v, want 60s", c.httpClient.Timeout)
 	}
 }

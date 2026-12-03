@@ -136,6 +136,11 @@ type Bucket struct {
 	AppData string `json:"appdata"`
 }
 
+// requestTimeout bounds each request to DIAL Core. Registering an OAuth client
+// for an application external service (discovery_url) took about 35 s against
+// Core 0.50.9, so 30 s was too short.
+const requestTimeout = 60 * time.Second
+
 func NewClient(baseURL string, creds Credentials) (*Client, error) {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 
@@ -164,7 +169,7 @@ func NewClient(baseURL string, creds Credentials) (*Client, error) {
 	}
 
 	return &Client{
-		httpClient: &http.Client{Timeout: 30 * time.Second},
+		httpClient: &http.Client{Timeout: requestTimeout},
 		baseURL:    baseURL,
 		creds:      creds,
 	}, nil

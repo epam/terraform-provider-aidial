@@ -300,3 +300,35 @@ func TestAccApplication_fullFields(t *testing.T) {
 		},
 	})
 }
+
+// An unreachable discovery_url makes Core fail at the discovery fetch, not at
+// the redirect URI check (tests/core sets toolsets.security.allowedRedirectUris).
+func TestAccApplication_discoveryURLUnreachable(t *testing.T) {
+	path := accPath(t)
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { accPreCheck(t) },
+		ProtoV6ProviderFactories: accProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: accProviderConfig() + fmt.Sprintf(`
+resource "aidial_application" "i" {
+  bucket   = "platform"
+  path     = %q
+  endpoint = "http://example.invalid/chat"
+
+  external_services = {
+    svc = {
+      display_name = "Service"
+      auth_settings = {
+        authentication_type = "OAUTH"
+        discovery_url       = "https://discovery.invalid"
+      }
+    }
+  }
+}
+`, path),
+				ExpectError: regexp.MustCompile(`(?s)Connection failed|invalid or unreachable`),
+			},
+		},
+	})
+}

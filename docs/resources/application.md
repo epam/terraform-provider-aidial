@@ -78,6 +78,16 @@ resource "aidial_application" "full" {
         token_endpoint         = "https://crm.example.invalid/token"
       }
     }
+
+    # DIAL Core registers the OAuth client itself (needs toolsets.security.allowedRedirectUris
+    # in its settings). client_id and the endpoints are filled in after apply.
+    mcp_tools = {
+      display_name = "MCP tools"
+      auth_settings = {
+        authentication_type = "OAUTH"
+        discovery_url       = "https://mcp.example.invalid"
+      }
+    }
   }
 }
 
@@ -153,12 +163,13 @@ Optional:
 
 - `api_key_header` (String) Header that carries the API key.
 - `authentication_type` (String) Authentication type: `OAUTH`, `API_KEY`, `NONE` or `DIAL_NATIVE`. DIAL Core validates which other fields it accepts.
-- `authorization_endpoint` (String) OAuth authorization endpoint.
-- `client_id` (String) OAuth client ID.
+- `authorization_endpoint` (String) OAuth authorization endpoint. Filled in by DIAL Core when it registers the client from `discovery_url`.
+- `client_id` (String) OAuth client ID. When DIAL Core registers the client from `discovery_url` it is filled in after apply.
 - `client_secret` (String, Sensitive) OAuth client secret, at least 8 characters. DIAL Core never returns it, so state keeps the configured value; after import it is null.
 - `code_verifier` (String, Sensitive) PKCE code verifier. DIAL Core never returns it and rejects it for some authentication types.
+- `discovery_url` (String) `OAUTH` only. Absolute `http` or `https` URL DIAL Core reads OAuth metadata from: an MCP server URL, an API that publishes protected resource metadata, or an authorization server issuer. With no `client_id` and `client_secret`, DIAL Core registers an OAuth client itself when the service is created; it needs `toolsets.security.allowedRedirectUris` in its settings and a reachable URL, and registration can take about 30 seconds. Changing the value replaces the application, because DIAL Core 0.50.9 registers a client only on create.
 - `scopes_supported` (Set of String) OAuth scopes.
-- `token_endpoint` (String) OAuth token endpoint.
+- `token_endpoint` (String) OAuth token endpoint. Filled in by DIAL Core when it registers the client from `discovery_url`.
 
 
 

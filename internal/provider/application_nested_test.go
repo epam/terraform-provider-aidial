@@ -282,6 +282,7 @@ func TestApplicationRoutesEntryRemovedAndEmptyMap(t *testing.T) {
 func appServiceValue(secret string) attr.Value {
 	auth := types.ObjectValueMust(appAuthAttrTypes, map[string]attr.Value{
 		"authentication_type":    types.StringValue("OAUTH"),
+		"discovery_url":          types.StringNull(),
 		"client_id":              types.StringValue("cid"),
 		"client_secret":          types.StringValue(secret),
 		"authorization_endpoint": types.StringValue("http://a"),

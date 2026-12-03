@@ -87,6 +87,7 @@ type ApplicationExternalService struct {
 // ApplicationExternalServiceAuth is the auth_settings of an external service.
 type ApplicationExternalServiceAuth struct {
 	AuthenticationType    *string   `json:"authentication_type,omitempty"`
+	DiscoveryURL          *string   `json:"discovery_url,omitempty"`
 	ClientID              *string   `json:"client_id,omitempty"`
 	ClientSecret          *string   `json:"client_secret,omitempty"`
 	AuthorizationEndpoint *string   `json:"authorization_endpoint,omitempty"`

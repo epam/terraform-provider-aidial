@@ -82,6 +82,7 @@ Read-Only:
 - `client_id` (String) OAuth client ID.
 - `client_secret` (String, Sensitive) Always null: DIAL Core never returns it.
 - `code_verifier` (String, Sensitive) Always null: DIAL Core never returns it.
+- `discovery_url` (String) URL DIAL Core reads OAuth metadata from, when the service was configured with one.
 - `scopes_supported` (Set of String) OAuth scopes.
 - `token_endpoint` (String) OAuth token endpoint.
 

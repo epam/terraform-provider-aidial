@@ -153,7 +153,7 @@ const applicationNestedAPIBody = `{
 	"responses_defaults":{"a":1},"allow_user_external_services":true,
 	"mcp":{"endpoint":"http://h/mcp","transport":"HTTP","allowedTools":["t"],"configDelivery":"META","forwardPerRequestKey":true,"mcpApps":null},
 	"routes":{"r1":{"paths":["/a"],"methods":[],"rewritePath":false,"order":1,"upstreams":[]}},
-	"external_services":{"svc":{"display_name":"S","auth_settings":{"authentication_type":"OAUTH","client_id":"c","client_secret_hint":"2345","user_level_auth_status":"SIGNED_OUT"}}}
+	"external_services":{"svc":{"display_name":"S","auth_settings":{"authentication_type":"OAUTH","discovery_url":"https://d.example","client_id":"c","client_secret_hint":"2345","user_level_auth_status":"SIGNED_OUT"}}}
 }`
 
 func TestApplicationDataSourcesExposeNestedFields(t *testing.T) {
@@ -183,7 +183,7 @@ func TestApplicationDataSourcesExposeNestedFields(t *testing.T) {
 			t.Errorf("%s: routes = %v", name, body.Routes)
 		}
 		auth := body.ExternalServices.Elements()["svc"].(types.Object).Attributes()["auth_settings"].(types.Object).Attributes()
-		if auth["client_id"].(types.String).ValueString() != "c" || !auth["client_secret"].(types.String).IsNull() || !auth["code_verifier"].(types.String).IsNull() {
+		if auth["client_id"].(types.String).ValueString() != "c" || auth["discovery_url"].(types.String).ValueString() != "https://d.example" || !auth["client_secret"].(types.String).IsNull() || !auth["code_verifier"].(types.String).IsNull() {
 			t.Errorf("%s: external service auth = %v", name, auth)
 		}
 	}

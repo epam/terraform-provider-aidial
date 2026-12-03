@@ -37,5 +37,6 @@ configs:
       {"config":{"files":["/opt/core/config.json"]},
        "identityProviders":{"github":{"jwksUrl":"https://token.actions.githubusercontent.com/.well-known/jwks","issuerPattern":"^https://token\\.actions\\.githubusercontent\\.com$$","rolePath":"repository","rolesDelimiter":" ","audience":"aidial-ci"}},
        "encryption":{"secret":"ci-secret","key":"ci-key"},
+       "toolsets":{"security":{"allowedRedirectUris":["https://example.test/callback"]}},
        "redis":{"singleServerConfig":{"address":"redis://valkey:6379"}},
        "access":{"admin":{"rules":[{"function":"EQUAL","source":"roles","targets":["admin","epam/terraform-provider-aidial"]}]}}}

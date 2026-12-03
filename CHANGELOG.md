@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+## 0.3.7 - 2026-12-03
+
+### Added
+
+- `aidial_application`: `external_services.<name>.auth_settings.discovery_url`, and the same attribute (computed) on the `aidial_application` and `aidial_file_application` data sources. With `authentication_type = "OAUTH"` and no `client_id` and `client_secret`, DIAL Core registers an OAuth client itself when the application is created. That needs `toolsets.security.allowedRedirectUris` in DIAL Core's settings and a discovery URL Core can reach. The value must be an absolute `http` or `https` URL; DIAL Core checks every other combination.
+
+### Changed
+
+- `aidial_application`: `client_id`, `authorization_endpoint` and `token_endpoint` of an external service are now optional and computed, so the values DIAL Core fills in after registering a client read back without an error. The provider sends them again on every save while the service stays `OAUTH`, because DIAL Core 0.50.9 rejects a save of an existing OAUTH service that omits them. Changing `discovery_url` to another value replaces the application, because Core registers a client only on create. An empty `scopes_supported` from Core reads back as null when the configuration does not set it.
+- The HTTP timeout for DIAL Core requests is now 60 seconds (was 30), because registering a client took about 35 seconds.
+
 ## 0.3.6 - 2026-12-03
 
 ### Added

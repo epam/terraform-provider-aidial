@@ -63,6 +63,16 @@ resource "aidial_application" "full" {
         token_endpoint         = "https://crm.example.invalid/token"
       }
     }
+
+    # DIAL Core registers the OAuth client itself (needs toolsets.security.allowedRedirectUris
+    # in its settings). client_id and the endpoints are filled in after apply.
+    mcp_tools = {
+      display_name = "MCP tools"
+      auth_settings = {
+        authentication_type = "OAUTH"
+        discovery_url       = "https://mcp.example.invalid"
+      }
+    }
   }
 }
 

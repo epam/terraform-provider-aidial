@@ -95,3 +95,15 @@ The client SHALL percent-encode `bucket` and `path` of a translator, and `name` 
 #### Scenario: File translator name
 - **WHEN** a file-sourced translator named `a/b` is read
 - **THEN** the request path is `/v1/admin/config/file/translators/a%2Fb`
+
+### Requirement: Request timeout
+
+The client SHALL give each request to DIAL Core up to 60 seconds, because registering an OAuth client for an external service takes about 35 seconds in the worst observed case. A request that exceeds it SHALL fail with a timeout error.
+
+#### Scenario: Slow registration
+- **WHEN** Core answers a PUT after 35 seconds
+- **THEN** the call succeeds
+
+#### Scenario: Unresponsive Core
+- **WHEN** Core does not answer within 60 seconds
+- **THEN** the call fails with a timeout error
