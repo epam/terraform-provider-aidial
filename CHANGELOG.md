@@ -4,9 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+## 0.3.6 - 2026-12-03
+
 ### Added
 
-- `aidial_model`, `aidial_toolset`, `aidial_interceptor`, `aidial_application` and their data sources: `interfaces.<type>.translator` (`base_url`, `in`, `out`). Before, `mode = "translator"` could not be applied, because DIAL Core answered 422 "Mode 'translator' requires a translator". `mode = "translator"` now requires `translator.base_url` and `translator.out` at plan time, and `translator` requires that mode. DIAL Core 0.50 accepts only this flat form, so the `name` and `inline` forms of the OpenAPI `TranslatorRef` are not supported.
+- `aidial_model`, `aidial_toolset`, `aidial_interceptor`, `aidial_application` and their data sources: `interfaces.<type>.translator` (`base_url`, `in`, `out`). Before, `mode = "translator"` could not be applied, because DIAL Core answered 422 "Mode 'translator' requires a translator". `mode = "translator"` now requires `translator.base_url` and `translator.out` at plan time, and `translator` requires that mode. DIAL Core 0.50 accepts only this flat form, so the `name` and `inline` forms of the OpenAPI `TranslatorRef` are not supported. A configuration with `mode = "translator"` and no translator never applied, so no working configuration is affected.
 
 ### Changed
 
