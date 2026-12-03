@@ -196,7 +196,10 @@ func interfacesResourceAttribute() schema.Attribute {
 		Optional:    true,
 		Computed:    true,
 		Description: "Per-interface deployment configuration, keyed by DIAL Core interface type: `" + strings.Join(modelInterfaceTypes, "`, `") + "`. The keys are Core's camelCase names and are sent as written; the attributes inside each entry use snake_case.",
-		Validators:  []validator.Map{mapvalidator.KeysAre(stringvalidator.OneOf(modelInterfaceTypes...))},
+		Validators: []validator.Map{
+			mapvalidator.KeysAre(stringvalidator.OneOf(modelInterfaceTypes...)),
+			interfaceTranslatorValidator{},
+		},
 		NestedObject: schema.NestedAttributeObject{
 			Attributes: map[string]schema.Attribute{
 				"base_url": schema.StringAttribute{
@@ -207,6 +210,26 @@ func interfacesResourceAttribute() schema.Attribute {
 					Optional:    true,
 					Description: "`passthrough` (default) or `translator`.",
 					Validators:  []validator.String{stringvalidator.OneOf("passthrough", "translator")},
+				},
+				"translator": schema.SingleNestedAttribute{
+					Optional:    true,
+					Description: "Translator that serves this interface; required when `mode` is `translator` and not allowed otherwise. DIAL Core needs `base_url` and `out`; `in` is optional.",
+					Attributes: map[string]schema.Attribute{
+						"base_url": schema.StringAttribute{
+							Optional:    true,
+							Description: "Base URL of the translator service.",
+						},
+						"in": schema.StringAttribute{
+							Optional:    true,
+							Description: "Interface type the translator accepts One of `" + strings.Join(modelInterfaceTypes, "`, `") + "`.",
+							Validators:  []validator.String{stringvalidator.OneOf(modelInterfaceTypes...)},
+						},
+						"out": schema.StringAttribute{
+							Optional:    true,
+							Description: "Interface type the translator produces One of `" + strings.Join(modelInterfaceTypes, "`, `") + "`.",
+							Validators:  []validator.String{stringvalidator.OneOf(modelInterfaceTypes...)},
+						},
+					},
 				},
 				"override_paths": schema.MapAttribute{
 					Optional:    true,
@@ -230,13 +253,21 @@ func interfacesDataSourceAttribute() dsschema.Attribute {
 		Computed: true,
 		NestedObject: dsschema.NestedAttributeObject{
 			Attributes: map[string]dsschema.Attribute{
-				"base_url":        dsschema.StringAttribute{Computed: true},
-				"mode":            dsschema.StringAttribute{Computed: true},
+				"base_url": dsschema.StringAttribute{Computed: true},
+				"mode":     dsschema.StringAttribute{Computed: true},
+				"translator": dsschema.SingleNestedAttribute{
+					Computed: true,
+					Attributes: map[string]dsschema.Attribute{
+						"base_url": dsschema.StringAttribute{Computed: true},
+						"in":       dsschema.StringAttribute{Computed: true},
+						"out":      dsschema.StringAttribute{Computed: true},
+					},
+				},
 				"override_paths":  dsschema.MapAttribute{Computed: true, ElementType: types.StringType},
 				"default_headers": dsschema.MapAttribute{Computed: true, ElementType: types.StringType},
 			},
 		},
-		Description: "Per-interface deployment configuration, keyed by DIAL Core interface type (`openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses`, `anthropicMessages`). `translator`, `defaults` and `features` are not modeled.",
+		Description: "Per-interface deployment configuration, keyed by DIAL Core interface type (`openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses`, `anthropicMessages`). `defaults` and `features` are not modeled.",
 	}
 }
 
@@ -268,9 +299,15 @@ func interfacesFromMap(ctx context.Context, value types.Map) (map[string]client.
 			return nil, err
 		}
 
+		translator, err := translatorFromObject(ctx, iface.Translator)
+		if err != nil {
+			return nil, fmt.Errorf("interfaces.%s.translator: %w", name, err)
+		}
+
 		result[name] = client.ModelInterface{
 			BaseURL:        baseURL,
 			Mode:           stringPointer(iface.Mode),
+			Translator:     translator,
 			OverridePaths:  overridePaths,
 			DefaultHeaders: defaultHeaders,
 		}
@@ -300,10 +337,11 @@ func interfacesToMap(ctx context.Context, prior types.Map, api map[string]client
 			baseURL = existing.BaseURL
 		}
 
-		existing := interfaces[name]
+		existing, hasEntry := interfaces[name]
 		interfaces[name] = modelInterfaceModel{
 			BaseURL:        baseURL,
 			Mode:           stringValue(iface.Mode),
+			Translator:     translatorToObject(existing.Translator, hasEntry, iface.Translator),
 			OverridePaths:  optionalStringMapToState(ctx, existing.OverridePaths, iface.OverridePaths),
 			DefaultHeaders: optionalStringMapToState(ctx, existing.DefaultHeaders, iface.DefaultHeaders),
 		}
@@ -328,4 +366,94 @@ func priorReasoningEffortsEmpty(prior types.Object) bool {
 	}
 	set, ok := prior.Attributes()["reasoning_efforts"].(types.Set)
 	return ok && !set.IsNull() && !set.IsUnknown() && len(set.Elements()) == 0
+}
+
+// translatorFromObject converts the planned translator to the API shape.
+func translatorFromObject(ctx context.Context, value types.Object) (*client.InterfaceTranslator, error) {
+	if value.IsNull() || value.IsUnknown() {
+		return nil, nil
+	}
+	var t interfaceTranslatorModel
+	if diags := value.As(ctx, &t, basetypes.ObjectAsOptions{}); diags.HasError() {
+		return nil, fmt.Errorf("invalid translator")
+	}
+	return &client.InterfaceTranslator{
+		BaseURL: stringPointer(t.BaseURL),
+		In:      stringPointer(t.In),
+		Out:     stringPointer(t.Out),
+	}, nil
+}
+
+// translatorToObject maps the API translator to state. Fields the prior
+// entry left null stay null, because Core may fill values the user never
+// set. Without a prior entry (data sources, import) Core's answer is
+// reported as is.
+func translatorToObject(prior types.Object, hasEntry bool, api *client.InterfaceTranslator) types.Object {
+	null := types.ObjectNull(interfaceTranslatorAttrTypes)
+	if api == nil || (hasEntry && (prior.IsNull() || prior.IsUnknown())) {
+		return null
+	}
+	baseURL, in, out := stringValue(api.BaseURL), stringValue(api.In), stringValue(api.Out)
+	if hasEntry {
+		attrs := prior.Attributes()
+		keep := func(k string, v types.String) types.String {
+			if p, ok := attrs[k].(types.String); ok && p.IsNull() {
+				return types.StringNull()
+			}
+			return v
+		}
+		baseURL, in, out = keep("base_url", baseURL), keep("in", in), keep("out", out)
+	}
+	return types.ObjectValueMust(interfaceTranslatorAttrTypes, map[string]attr.Value{
+		"base_url": baseURL, "in": in, "out": out,
+	})
+}
+
+// interfaceTranslatorValidator checks the `mode` and `translator` attributes
+// of every interface entry together. Unknown values are skipped.
+type interfaceTranslatorValidator struct{}
+
+func (interfaceTranslatorValidator) Description(context.Context) string {
+	return "`translator` requires `mode = \"translator\"`, and that mode requires a translator with `base_url` and `out`"
+}
+
+func (v interfaceTranslatorValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (interfaceTranslatorValidator) ValidateMap(ctx context.Context, req validator.MapRequest, resp *validator.MapResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	var interfaces map[string]modelInterfaceModel
+	if diags := req.ConfigValue.ElementsAs(ctx, &interfaces, false); diags.HasError() {
+		return
+	}
+	for name, iface := range interfaces {
+		p := req.Path.AtMapKey(name)
+		if iface.Mode.IsUnknown() || iface.Translator.IsUnknown() {
+			continue
+		}
+		translatorMode := !iface.Mode.IsNull() && iface.Mode.ValueString() == "translator"
+
+		var t interfaceTranslatorModel
+		hasTranslator := !iface.Translator.IsNull()
+		if hasTranslator {
+			if diags := iface.Translator.As(ctx, &t, basetypes.ObjectAsOptions{}); diags.HasError() {
+				continue
+			}
+		}
+		if t.BaseURL.IsUnknown() || t.Out.IsUnknown() {
+			continue
+		}
+
+		switch {
+		case hasTranslator && !translatorMode:
+			resp.Diagnostics.AddAttributeError(p.AtName("translator"), "Invalid translator",
+				"`translator` can only be set when `mode` is \"translator\".")
+		case translatorMode && (t.BaseURL.IsNull() || t.Out.IsNull()):
+			resp.Diagnostics.AddAttributeError(p.AtName("mode"), "Missing translator",
+				"`mode = \"translator\"` requires a `translator` with `base_url` and `out`.")
+		}
+	}
 }

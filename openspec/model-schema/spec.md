@@ -38,7 +38,7 @@ The schema SHALL include:
 - `responses_defaults` (optional, free-form object, a Terraform dynamic attribute; sent as `responsesDefaults`): same semantics as `defaults`, applied to Responses API requests
 - `created_at`, `updated_at` (optional, not computed, integer Unix epoch in milliseconds, at least 0; sent as `createdAt` / `updatedAt` only when configured). Core stores them verbatim and never sets them, so an omitted value is cleared on the next apply and a value set outside Terraform plans as a change to null. The data sources keep them computed-only. See `openspec/specs/model-timestamps`
 - `default_headers` (optional, computed, map of string to string)
-- `interfaces` (optional, computed, map keyed by DIAL Core interface type; the keys are validated against Core's `InterfaceType` enum (`openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses`, `anthropicMessages`) and sent as written, in Core's camelCase, while the attributes inside each entry are snake_case; each entry models `base_url`, `mode` (`passthrough` or `translator`), `override_paths` (map of string, sent as `overridePaths`) and `default_headers` (map of string, sent as `defaultHeaders`), all optional; DIAL Core's `DeploymentInterface` also allows `translator`, `defaults` and a nested `features` block per interface, which are not implemented)
+- `interfaces` (optional, computed, map keyed by DIAL Core interface type; the keys are validated against Core's `InterfaceType` enum (`openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses`, `anthropicMessages`) and sent as written, in Core's camelCase, while the attributes inside each entry are snake_case; each entry models `base_url`, `mode` (`passthrough` or `translator`), `translator` (optional object `{base_url, in, out}`, sent flat as `{baseUrl, in, out}`; `in` and `out` accept only the `InterfaceType` values; see Interface translator), `override_paths` (map of string, sent as `overridePaths`) and `default_headers` (map of string, sent as `defaultHeaders`), all optional; DIAL Core's `DeploymentInterface` also allows `defaults` and a nested `features` block per interface, which are not implemented)
 - `defaults` (optional, free-form object, a Terraform dynamic attribute): sent to DIAL Core as-is, matching the API's `MapStringObject` (e.g. `max_tokens`, `custom_fields`, `tools`). Keys inside it are not renamed. It must be an object. On read the configured value is kept when the API returns equivalent JSON; otherwise the API value is stored (objects as objects, arrays as tuples). An unset `defaults` stays null when the API returns `{}` or omits it, and a configured `{}` stays `{}`. Schema version 1: state written by schema version 0 (where `defaults` only modeled `tools = [{ type, static_function = { name } }]`) is upgraded automatically to the same JSON
 - `tokenizer_model` (optional, computed, string; sent as `tokenizerModel`): model whose tokenizer DIAL Core uses for token counting, e.g. `gpt-4-0314`. Also exposed by the `aidial_file_model` data source
 - `max_input_attachments` (optional, computed, integer; sent as `maxInputAttachments`): maximum number of attachments in one request. Also exposed by the `aidial_file_model` data source
@@ -106,7 +106,29 @@ Name handling: DIAL Core addresses a model only by `bucket` and `path` and ignor
   - Per-upstream `interfaces` is not implemented. `upstreams[].base_url`, `upstreams[].auth_type` and `upstreams[].auth_header_name` are implemented.
   - `upstreams[].authType` is an `UpstreamAuthConfig` object in the 0.50.1 contract (`type`: `API_KEY`, `BEARER` or `CUSTOM_HEADER`; `headerName`: required for `CUSTOM_HEADER`, not allowed otherwise). It is modeled as two flat attributes, `auth_type` and `auth_header_name`. The request sends `authType` as the plain enum string, which every Core version accepts, and as a `{"type", "headerName"}` object only when `auth_header_name` is set or `auth_type` is `CUSTOM_HEADER`, so `CUSTOM_HEADER` needs Core 0.50 or newer. Verified against Core 0.50.1: both the string and the object form are accepted, Core always returns the object (`headerName: null` for the other types, and `API_KEY` when none was sent), `CUSTOM_HEADER` without a header name and a header name with another type are rejected with HTTP 400. The schema rejects both combinations at plan time (cross-attribute validators on `auth_type` and `auth_header_name`). A Core older than 0.50 rejects the object form and `CUSTOM_HEADER`.
   - `upstreams[].auth_type` was a string in the earlier OpenAPI contract (`UpstreamAuthType`), but some DIAL Core versions return `authType` as a JSON object (e.g. `{}` when none is configured). `client.ModelUpstream` decodes it tolerantly: a string is used as is, an object is unwrapped through a string `name`, `type` or `value`, and any other object, `null` or an absent field becomes unset (null in state). Same category of spec/reality drift as `extra_data`.
-  - Per-interface `translator`, `defaults` and `features`, and per-upstream `interfaces`, are not implemented.
+  - Per-interface `defaults` and `features`, the `name` and `inline` forms of `TranslatorRef` (DIAL Core 0.50.9 rejects them and accepts only a flat translator), and per-upstream `interfaces`, are not implemented.
   - `embedding_dimensions`, `responses_defaults`, `created_at`, `updated_at`, `interfaces[].mode`/`override_paths`/`default_headers` and `upstreams[].base_url`/`auth_type` were previously listed here as gaps but are now implemented.
   These are tracked as follow-up work, not yet reflected in `model_resource.go`.
   - `override_name`, model-level `base_url`, model-level `interfaces` (`base_url` only), `default_headers`, `defaults` (`tools`/`static_function` only), `fields_hashing_order`, and `features.skills_supported` were previously listed here as gaps but are now implemented.
+
+### Requirement: Interface translator
+
+Applies to every resource that reuses the `interfaces` schema (`aidial_model`, `aidial_toolset`, `aidial_interceptor`, `aidial_application`) and to the matching data sources.
+
+`interfaces.<type>.translator` SHALL be an optional object with optional strings `base_url`, `in` and `out`. DIAL Core 0.50 (checked against 0.50.2 and 0.50.9) reads and writes it as a flat `{baseUrl, in, out}` and rejects any other key with 400, including the `name` and `inline` of the OpenAPI `TranslatorRef`. Core requires `baseUrl` and `out`; `in` is optional and Core does not default it, so the provider sends only what is configured. `aidial_translator` keeps all three attributes required.
+
+Validation SHALL run at plan time and SHALL skip unknown values: `translator` is allowed only when `mode` is `translator`, and `mode = "translator"` requires `translator.base_url` and `translator.out`.
+
+State SHALL mirror the configuration: an attribute left null in the configured `translator` stays null even if Core returns a value, and an entry configured without `translator` has a null `translator`. Without a prior entry (data sources, import) Core's translator is reported as is. In data sources `translator` is computed-only.
+
+#### Scenario: Translator on an interface
+- **WHEN** `mode = "translator"` and `translator = { base_url = "http://t", out = "openaiResponses" }` are set
+- **THEN** the request sends `"translator": {"baseUrl": "http://t", "out": "openaiResponses"}` without `in`, and a re-plan shows no change
+
+#### Scenario: Translator mode without a translator
+- **WHEN** `mode = "translator"` is set and `translator` is missing, or lacks `base_url` or `out`
+- **THEN** validation fails at plan time
+
+#### Scenario: Translator without translator mode
+- **WHEN** `translator` is set and `mode` is `passthrough` or unset
+- **THEN** validation fails at plan time

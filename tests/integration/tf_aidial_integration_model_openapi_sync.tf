@@ -84,3 +84,28 @@ resource "aidial_route" "tf_aidial_integration_route_custom_header" {
     },
   ]
 }
+
+# Interface translator: Core 0.50 reads and writes it as a flat {baseUrl, in, out}.
+resource "aidial_model" "tf_aidial_integration_model_interface_translator" {
+  bucket             = "platform"
+  path               = "tf-aidial-ci-test-model-interface-translator"
+  name               = "tf-aidial-ci-test-model-interface-translator"
+  type               = "CHAT"
+  endpoint           = "https://example.invalid/v1/chat/completions"
+  responses_endpoint = "https://example.invalid/v1/responses"
+
+  interfaces = {
+    anthropicMessages = {
+      mode = "translator"
+      translator = {
+        base_url = "http://translator.example.invalid/to-responses"
+        out      = "openaiResponses"
+      }
+    }
+  }
+}
+
+data "aidial_model" "tf_aidial_integration_model_interface_translator" {
+  bucket = aidial_model.tf_aidial_integration_model_interface_translator.bucket
+  path   = aidial_model.tf_aidial_integration_model_interface_translator.path
+}

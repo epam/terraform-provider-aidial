@@ -491,10 +491,21 @@ type ModelPricing struct {
 }
 
 type ModelInterface struct {
-	BaseURL        *string           `json:"base_url,omitempty"`
-	Mode           *string           `json:"mode,omitempty"`
-	OverridePaths  map[string]string `json:"overridePaths,omitempty"`
-	DefaultHeaders map[string]string `json:"defaultHeaders,omitempty"`
+	BaseURL        *string              `json:"base_url,omitempty"`
+	Mode           *string              `json:"mode,omitempty"`
+	Translator     *InterfaceTranslator `json:"translator,omitempty"`
+	OverridePaths  map[string]string    `json:"overridePaths,omitempty"`
+	DefaultHeaders map[string]string    `json:"defaultHeaders,omitempty"`
+}
+
+// InterfaceTranslator is the translator of a deployment interface, as DIAL
+// Core 0.50 reads and writes it: a flat {baseUrl, in, out} object. Core
+// requires baseUrl and out; in is optional and is not defaulted. Every field
+// is a pointer so unset values are not sent.
+type InterfaceTranslator struct {
+	BaseURL *string `json:"baseUrl,omitempty"`
+	In      *string `json:"in,omitempty"`
+	Out     *string `json:"out,omitempty"`
 }
 
 // FlexibleStringMap is sent as a JSON object but decodes from either an

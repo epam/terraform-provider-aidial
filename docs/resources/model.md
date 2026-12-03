@@ -186,6 +186,17 @@ Optional:
 - `default_headers` (Map of String) Additional headers sent with every request served by this interface.
 - `mode` (String) `passthrough` (default) or `translator`.
 - `override_paths` (Map of String) Overrides of the paths appended to the interface base URL.
+- `translator` (Attributes) Translator that serves this interface; required when `mode` is `translator` and not allowed otherwise. DIAL Core needs `base_url` and `out`; `in` is optional. (see [below for nested schema](#nestedatt--interfaces--translator))
+
+<a id="nestedatt--interfaces--translator"></a>
+### Nested Schema for `interfaces.translator`
+
+Optional:
+
+- `base_url` (String) Base URL of the translator service.
+- `in` (String) Interface type the translator accepts One of `openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses`, `anthropicMessages`.
+- `out` (String) Interface type the translator produces One of `openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses`, `anthropicMessages`.
+
 
 
 <a id="nestedatt--limits"></a>

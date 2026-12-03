@@ -48,7 +48,7 @@ data "aidial_file_toolset" "search" {
 - `icon_url` (String) URL of the toolset icon.
 - `input_attachment_types` (Set of String) MIME types of accepted input attachments.
 - `interceptors` (Set of String) Interceptors applied to requests.
-- `interfaces` (Attributes Map) Per-interface deployment configuration, keyed by DIAL Core interface type (`openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses`, `anthropicMessages`). `translator`, `defaults` and `features` are not modeled. (see [below for nested schema](#nestedatt--interfaces))
+- `interfaces` (Attributes Map) Per-interface deployment configuration, keyed by DIAL Core interface type (`openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses`, `anthropicMessages`). `defaults` and `features` are not modeled. (see [below for nested schema](#nestedatt--interfaces))
 - `intro` (String) Introductory text shown for the toolset.
 - `max_input_attachments` (Number)
 - `max_retry_attempts` (Number)
@@ -119,3 +119,13 @@ Read-Only:
 - `default_headers` (Map of String)
 - `mode` (String)
 - `override_paths` (Map of String)
+- `translator` (Attributes) (see [below for nested schema](#nestedatt--interfaces--translator))
+
+<a id="nestedatt--interfaces--translator"></a>
+### Nested Schema for `interfaces.translator`
+
+Read-Only:
+
+- `base_url` (String)
+- `in` (String)
+- `out` (String)

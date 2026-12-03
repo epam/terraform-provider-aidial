@@ -51,7 +51,7 @@ data "aidial_file_model" "gpt5" {
 - `icon_url` (String)
 - `input_attachment_types` (Set of String)
 - `interceptors` (Set of String)
-- `interfaces` (Attributes Map) Per-interface deployment configuration, keyed by DIAL Core interface type (`openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses`, `anthropicMessages`). `translator`, `defaults` and `features` are not modeled. (see [below for nested schema](#nestedatt--interfaces))
+- `interfaces` (Attributes Map) Per-interface deployment configuration, keyed by DIAL Core interface type (`openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses`, `anthropicMessages`). `defaults` and `features` are not modeled. (see [below for nested schema](#nestedatt--interfaces))
 - `intro` (String)
 - `limits` (Attributes) (see [below for nested schema](#nestedatt--limits))
 - `max_input_attachments` (Number)
@@ -109,6 +109,17 @@ Read-Only:
 - `default_headers` (Map of String)
 - `mode` (String)
 - `override_paths` (Map of String)
+- `translator` (Attributes) (see [below for nested schema](#nestedatt--interfaces--translator))
+
+<a id="nestedatt--interfaces--translator"></a>
+### Nested Schema for `interfaces.translator`
+
+Read-Only:
+
+- `base_url` (String)
+- `in` (String)
+- `out` (String)
+
 
 
 <a id="nestedatt--limits"></a>

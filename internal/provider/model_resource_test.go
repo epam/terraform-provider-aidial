@@ -91,6 +91,7 @@ func TestModelFromPlanNewFieldsRoundTrip(t *testing.T) {
 			"anthropicMessages": {
 				BaseURL:        types.StringValue("http://bedrock-adapter.example"),
 				Mode:           types.StringValue("passthrough"),
+				Translator:     types.ObjectNull(interfaceTranslatorAttrTypes),
 				OverridePaths:  types.MapValueMust(types.StringType, map[string]attr.Value{"/v1/messages": types.StringValue("/messages")}),
 				DefaultHeaders: types.MapNull(types.StringType),
 			},
@@ -632,6 +633,7 @@ func TestModelInterfacesKeysAreValidated(t *testing.T) {
 			key: {
 				BaseURL:        types.StringNull(),
 				Mode:           types.StringNull(),
+				Translator:     types.ObjectNull(interfaceTranslatorAttrTypes),
 				OverridePaths:  types.MapNull(types.StringType),
 				DefaultHeaders: types.MapNull(types.StringType),
 			},

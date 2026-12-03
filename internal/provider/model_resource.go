@@ -83,8 +83,15 @@ var modelInterfaceTypes = []string{"openaiChatCompletions", "openaiEmbeddings", 
 type modelInterfaceModel struct {
 	BaseURL        types.String `tfsdk:"base_url"`
 	Mode           types.String `tfsdk:"mode"`
+	Translator     types.Object `tfsdk:"translator"`
 	OverridePaths  types.Map    `tfsdk:"override_paths"`
 	DefaultHeaders types.Map    `tfsdk:"default_headers"`
+}
+
+type interfaceTranslatorModel struct {
+	BaseURL types.String `tfsdk:"base_url"`
+	In      types.String `tfsdk:"in"`
+	Out     types.String `tfsdk:"out"`
 }
 
 type modelFeaturesModel struct {
@@ -142,9 +149,16 @@ type modelUpstreamModel struct {
 	AuthHeaderName    types.String `tfsdk:"auth_header_name"`
 }
 
+var interfaceTranslatorAttrTypes = map[string]attr.Type{
+	"base_url": types.StringType,
+	"in":       types.StringType,
+	"out":      types.StringType,
+}
+
 var modelInterfaceAttrTypes = map[string]attr.Type{
 	"base_url":        types.StringType,
 	"mode":            types.StringType,
+	"translator":      types.ObjectType{AttrTypes: interfaceTranslatorAttrTypes},
 	"override_paths":  types.MapType{ElemType: types.StringType},
 	"default_headers": types.MapType{ElemType: types.StringType},
 }

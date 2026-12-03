@@ -145,18 +145,7 @@ func (d *modelDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, 
 			},
 			"created_at": schema.Int64Attribute{Computed: true, Description: "Creation time of the model (Unix epoch, as reported by DIAL Core)."},
 			"updated_at": schema.Int64Attribute{Computed: true, Description: "Last update time of the model (Unix epoch, as reported by DIAL Core)."},
-			"interfaces": schema.MapNestedAttribute{
-				Computed: true,
-				NestedObject: schema.NestedAttributeObject{
-					Attributes: map[string]schema.Attribute{
-						"base_url":        schema.StringAttribute{Computed: true},
-						"mode":            schema.StringAttribute{Computed: true},
-						"override_paths":  schema.MapAttribute{Computed: true, ElementType: types.StringType},
-						"default_headers": schema.MapAttribute{Computed: true, ElementType: types.StringType},
-					},
-				},
-				Description: "Per-interface deployment configuration, keyed by DIAL Core interface type (`openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses`, `anthropicMessages`). `translator`, `defaults` and `features` are not modeled.",
-			},
+			"interfaces": interfacesDataSourceAttribute(),
 			"default_headers": schema.MapAttribute{
 				Computed:    true,
 				ElementType: types.StringType,

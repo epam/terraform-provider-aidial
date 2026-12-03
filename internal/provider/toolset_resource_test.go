@@ -686,6 +686,7 @@ func TestToolsetFeaturesAndInterfacesMatchModel(t *testing.T) {
 		"openaiChatCompletions": types.ObjectValueMust(modelInterfaceAttrTypes, map[string]attr.Value{
 			"base_url":        types.StringValue("http://i"),
 			"mode":            types.StringValue("translator"),
+			"translator":      types.ObjectNull(interfaceTranslatorAttrTypes),
 			"override_paths":  types.MapValueMust(types.StringType, map[string]attr.Value{"/a": types.StringValue("/b")}),
 			"default_headers": types.MapNull(types.StringType),
 		}),

@@ -291,7 +291,7 @@ func TestInterceptorFullCreateRoundTrips(t *testing.T) {
 	plan.Interfaces = types.MapValueMust(types.ObjectType{AttrTypes: modelInterfaceAttrTypes}, map[string]attr.Value{
 		"chat": types.ObjectValueMust(modelInterfaceAttrTypes, map[string]attr.Value{
 			"base_url": types.StringValue("http://i"), "mode": types.StringNull(),
-			"override_paths": types.MapNull(types.StringType), "default_headers": types.MapNull(types.StringType),
+			"translator": types.ObjectNull(interfaceTranslatorAttrTypes), "override_paths": types.MapNull(types.StringType), "default_headers": types.MapNull(types.StringType),
 		}),
 	})
 	plan.Defaults = types.DynamicValue(types.ObjectValueMust(
