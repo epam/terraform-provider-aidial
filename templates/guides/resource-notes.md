@@ -11,7 +11,7 @@ The generated pages describe every attribute. This guide collects behavior that 
 
 ## Identity (`bucket` and `path`)
 
-All eleven resources, and the `aidial_role`, `aidial_model`, `aidial_catalog_schema`, `aidial_application_type_schema`, `aidial_toolset`, `aidial_interceptor`, `aidial_translator`, `aidial_application` and `aidial_alias` data sources, share the same identity model: `bucket` and `path` are required, with no defaults. `path` must be non-empty and may contain `/` (except for interceptors, translators and aliases, where DIAL Core rejects it, and for applications outside the `public` bucket). Omitting either fails validation at plan time. Both force replacement on change, and `id` is persisted as `<bucket>/<path>`. `bucket` must be `platform` for every type except toolsets, applications and aliases (DIAL Core stores those resources only there; the bucket returned by `aidial_bucket` is not accepted). Toolsets and applications accept any non-empty bucket, for example `public`, and leave it to DIAL Core to reject the ones it does not allow. Aliases accept `public` and `platform`.
+All twelve resources, and the `aidial_role`, `aidial_model`, `aidial_catalog_schema`, `aidial_application_type_schema`, `aidial_toolset`, `aidial_interceptor`, `aidial_translator`, `aidial_application`, `aidial_alias` and `aidial_router` data sources, share the same identity model: `bucket` and `path` are required, with no defaults. `path` must be non-empty and may contain `/` (except for interceptors, translators, aliases and routers, where DIAL Core rejects it, and for applications outside the `public` bucket). Omitting either fails validation at plan time. Both force replacement on change, and `id` is persisted as `<bucket>/<path>`. `bucket` must be `platform` for every type except toolsets, applications and aliases (DIAL Core stores those resources only there; the bucket returned by `aidial_bucket` is not accepted). Toolsets and applications accept any non-empty bucket, for example `public`, and leave it to DIAL Core to reject the ones it does not allow. Aliases accept `public` and `platform`.
 
 ## aidial_bucket
 
@@ -68,6 +68,19 @@ Attribute names are snake_case in Terraform (and in DIAL Core's toolset JSON). `
 
 `aidial_interceptor` (data source) reads one by `bucket` and `path`, and `aidial_file_interceptor` reads an interceptor from DIAL Core's static configuration by `name`. See `openspec/specs/interceptor-resource` for the full behavior.
 
+## aidial_router
+
+`aidial_router` registers a router in DIAL Core 0.51.0 or newer. The DIAL Core router API is a preview and may change. A few notes:
+
+- A router declares `interfaces`, not an `endpoint`: DIAL Core answers 422 to an endpoint, so the resource has none. It also has no `mcp`, `routes` or `external_services`.
+- DIAL Core accepts only the `platform` bucket for routers, and rejects `/` in the `path`.
+- `mode` is `proxy` or `decision`. `decision` (`body`, `max_decisions`, `timeout_ms`) is accepted only with `mode = "decision"`; the provider does not check that, so DIAL Core's 422 reaches you at apply.
+- `application_type_schema_id` and `application_properties` must be set together, and the schema must exist in DIAL Core. `resource_dependencies` accepts delegated links only.
+- DIAL Core fills in `forward_auth_token` (`false`), `max_retry_attempts` (`1`) and empty `defaults`, `interceptors`, `dependencies` and `description_keywords`; they are read back into state. It sets no default `mode`.
+- Only the attributes in the generated docs are managed. DIAL Core replaces the whole router on every save, so a value set out of band in a field the provider does not expose is removed by the next apply.
+
+`aidial_router` (data source) reads one by `bucket` and `path`, and `aidial_file_router` reads a router from DIAL Core's static configuration by `name`. See `openspec/specs/router-resource` for the full behavior.
+
 ## aidial_translator
 
 `aidial_translator` registers a translator in DIAL Core: a service that converts requests from the `in` interface type to the `out` interface type. A few notes:
@@ -119,7 +132,7 @@ It returns the same computed attributes as `aidial_model` (`type`, `features`, `
 
 ## Import
 
-The `aidial_role`, `aidial_key`, `aidial_model`, `aidial_route`, `aidial_toolset`, `aidial_interceptor`, `aidial_translator`, `aidial_application` and `aidial_alias` resources support import using `<bucket>/<path>`:
+The `aidial_role`, `aidial_key`, `aidial_model`, `aidial_route`, `aidial_toolset`, `aidial_interceptor`, `aidial_translator`, `aidial_application`, `aidial_alias` and `aidial_router` resources support import using `<bucket>/<path>`:
 
 ```bash
 terraform import aidial_role.example '<bucket>/<path>'
@@ -131,6 +144,7 @@ terraform import aidial_interceptor.example '<bucket>/<path>'
 terraform import aidial_translator.example '<bucket>/<path>'
 terraform import aidial_application.example '<bucket>/<path>'
 terraform import aidial_alias.example '<bucket>/<path>'
+terraform import aidial_router.example '<bucket>/<path>'
 ```
 
 Import only sets `id`, `bucket`, and `path`; every other attribute, including `name`, is populated by the subsequent refresh.

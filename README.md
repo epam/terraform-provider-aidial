@@ -1,6 +1,6 @@
 # Terraform Provider for DIAL
 
-This provider manages [DIAL Core](https://github.com/epam/ai-dial-core) resources (roles, API keys, models, routes, schemas, toolsets, interceptors, translators, applications and aliases) and reads buckets and statically configured deployments, through the DIAL Core API.
+This provider manages [DIAL Core](https://github.com/epam/ai-dial-core) resources (roles, API keys, models, routes, schemas, toolsets, interceptors, translators, applications, aliases and routers) and reads buckets and statically configured deployments, through the DIAL Core API.
 
 - Registry: [`epam/aidial`](https://registry.terraform.io/providers/epam/aidial)
 - Documentation: [`docs/`](docs/) (also rendered on the Registry)
@@ -89,6 +89,7 @@ Every resource and data source has a generated page with its attributes and an e
 | [`aidial_model`](docs/resources/model.md) | [`aidial_model`](docs/data-sources/model.md), [`aidial_file_model`](docs/data-sources/file_model.md) | Model deployment: endpoint, features, pricing, upstreams. |
 | [`aidial_role`](docs/resources/role.md) | [`aidial_role`](docs/data-sources/role.md) | Role: limits, share, cost limits, topics. |
 | [`aidial_route`](docs/resources/route.md) | | Routing rule: methods, paths, upstreams or a static response. |
+| [`aidial_router`](docs/resources/router.md) | [`aidial_router`](docs/data-sources/router.md), [`aidial_file_router`](docs/data-sources/file_router.md) | Router (preview API) that proxies or decides where a request goes. |
 | [`aidial_toolset`](docs/resources/toolset.md) | [`aidial_toolset`](docs/data-sources/toolset.md), [`aidial_file_toolset`](docs/data-sources/file_toolset.md) | Toolset (MCP tool server). |
 | [`aidial_translator`](docs/resources/translator.md) | [`aidial_translator`](docs/data-sources/translator.md), [`aidial_file_translator`](docs/data-sources/file_translator.md) | Converts requests between interface types. |
 
@@ -98,7 +99,7 @@ All resources require `bucket` and `path`, with no defaults. Both force replacem
 
 ## Import
 
-The `aidial_role`, `aidial_key`, `aidial_model`, `aidial_route`, `aidial_toolset`, `aidial_interceptor`, `aidial_translator`, `aidial_application` and `aidial_alias` resources support import using `<bucket>/<path>`:
+The `aidial_role`, `aidial_key`, `aidial_model`, `aidial_route`, `aidial_toolset`, `aidial_interceptor`, `aidial_translator`, `aidial_application`, `aidial_alias` and `aidial_router` resources support import using `<bucket>/<path>`:
 
 ```bash
 terraform import aidial_role.example '<bucket>/<path>'
@@ -110,6 +111,7 @@ terraform import aidial_interceptor.example '<bucket>/<path>'
 terraform import aidial_translator.example '<bucket>/<path>'
 terraform import aidial_application.example '<bucket>/<path>'
 terraform import aidial_alias.example '<bucket>/<path>'
+terraform import aidial_router.example '<bucket>/<path>'
 ```
 
 Import only sets `id`, `bucket`, and `path`; every other attribute, including `name`, is populated by the subsequent refresh.
