@@ -68,7 +68,7 @@ variable "toolset_client_secret" {
 ### Optional
 
 - `allowed_tools` (Set of String) Names of the tools the toolset exposes. An empty set, which DIAL Core defaults to, exposes all of them.
-- `analytics_secured` (Boolean) Whether analytics records of calls to the toolset are secured. DIAL Core 0.51.0 adds the flag; DIAL Core decides the value when it is not set.
+- `analytics_secured` (Boolean) Whether analytics records of calls to the toolset are secured. Needs DIAL Core 0.51.0 or newer (older versions answer 400). DIAL Core leaves it unset when you do not set it.
 - `auth_settings` (Attributes) How DIAL Core authenticates to the toolset. Only configuration is exposed; session state such as sign-in status is not. (see [below for nested schema](#nestedatt--auth_settings))
 - `base_url` (String) Toolset-level base URL that completes `interfaces` entries without their own `base_url`.
 - `catalog_properties` (Dynamic) Catalog metadata of the toolset (free-form object, sent as `catalogProperties`).

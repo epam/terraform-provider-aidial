@@ -308,7 +308,7 @@ func (r *modelResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 			},
 			"type": schema.StringAttribute{
 				Required:    true,
-				Description: "DIAL model type: `CHAT`, `COMPLETION`, `EMBEDDING`, `MODERATION` or `TRANSCRIPTION`.",
+				Description: "DIAL model type: `CHAT`, `COMPLETION`, `EMBEDDING`, `MODERATION` or `TRANSCRIPTION`; the last two need DIAL Core 0.51.0 or newer.",
 			},
 			"display_name": schema.StringAttribute{
 				Optional:    true,
@@ -356,8 +356,9 @@ func (r *modelResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 				Optional: true,
 			},
 			"analytics_secured": schema.BoolAttribute{
-				Optional: true,
-				Computed: true,
+				Optional:    true,
+				Computed:    true,
+				Description: "Whether analytics records of calls to the model are secured. Needs DIAL Core 0.51.0 or newer (older versions answer 400). DIAL Core leaves it unset when you do not set it.",
 			},
 			"forward_auth_token": schema.BoolAttribute{
 				Optional: true,

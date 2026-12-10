@@ -94,7 +94,7 @@ func (r *keyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 			},
 			"budget": schema.SingleNestedAttribute{
 				Optional:    true,
-				Description: "Budget the key is charged to. DIAL Core 0.51.0 adds it, and rejects a budget that lacks `cost_object` or `policy`.",
+				Description: "Budget the key is charged to. Needs DIAL Core 0.51.0 or newer. DIAL Core rejects a budget that lacks `cost_object` or `policy`.",
 				Attributes: map[string]schema.Attribute{
 					"cost_object": schema.StringAttribute{Required: true, Validators: []validator.String{stringvalidator.LengthAtLeast(1)}, Description: "Cost object the key's calls are charged to."},
 					"policy":      schema.StringAttribute{Required: true, Validators: []validator.String{stringvalidator.LengthAtLeast(1)}, Description: "Name of an existing budget policy applied to the key. DIAL Core rejects a policy that does not exist."},

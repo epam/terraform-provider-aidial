@@ -110,7 +110,7 @@ func (r *aliasResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 			"present_as": schema.StringAttribute{
 				Required:    true,
 				Validators:  []validator.String{stringvalidator.OneOf(aliasPresentations...)},
-				Description: "What the alias is shown as: `model`, `application`, `toolset` or `router`. An alias shown as a toolset must point at a toolset; one shown as a model or application cannot point at a toolset.",
+				Description: "What the alias is shown as: `model`, `application`, `toolset` or `router`; `router` needs DIAL Core 0.51.0 or newer. An alias shown as a toolset must point at a toolset; one shown as a model or application cannot point at a toolset.",
 			},
 			"target_path": schema.StringAttribute{
 				Required:    true,
@@ -126,7 +126,7 @@ func (r *aliasResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 				Optional:      true,
 				Computed:      true,
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
-				Description:   "Whether analytics records of calls to the alias are secured. DIAL Core 0.51.0 adds the flag; DIAL Core decides the value when it is not set.",
+				Description:   "Whether analytics records of calls to the alias are secured. Needs DIAL Core 0.51.0 or newer (older versions answer 400). DIAL Core leaves it unset when you do not set it.",
 			},
 			"user_roles": schema.SetAttribute{Optional: true, ElementType: types.StringType, Description: "Roles allowed to use the alias."},
 			"description_keywords": schema.SetAttribute{

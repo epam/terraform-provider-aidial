@@ -52,7 +52,7 @@ resource "aidial_interceptor" "detailed" {
 
 ### Optional
 
-- `analytics_secured` (Boolean) Whether analytics records of calls to the interceptor are secured. DIAL Core 0.51.0 adds the flag; DIAL Core decides the value when it is not set.
+- `analytics_secured` (Boolean) Whether analytics records of calls to the interceptor are secured. Needs DIAL Core 0.51.0 or newer (older versions answer 400). DIAL Core leaves it unset when you do not set it.
 - `base_url` (String) Interceptor-level base URL that completes `interfaces` entries without their own `base_url`.
 - `catalog_properties` (Dynamic) Catalog metadata of the interceptor (free-form object, sent as `catalogProperties`).
 - `catalog_schema_id` (String) URI (`$id`) of the catalog schema describing `catalog_properties`, for example the `schema_id` of an `aidial_catalog_schema`.

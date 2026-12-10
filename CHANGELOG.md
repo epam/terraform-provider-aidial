@@ -4,11 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+## 0.3.8 - 2026-12-10
+
 ### Added
 
 - `aidial_model`, `aidial_interceptor`, `aidial_toolset`, `aidial_application`, `aidial_alias`, their data sources and `aidial_file_model`: `analytics_secured`, which DIAL Core 0.51.0 adds (`analyticsSecured`; `analytics_secured` on toolsets and applications, which use snake_case). It is optional and computed, so a value DIAL Core fills in reads back without an error.
 - `aidial_application` and its data sources: `resource_dependencies`, a list of `link_id`, `kind`, `access`, `required`, `delegate` and `target_url` (`target.url`). A dependency is a request, not a grant: DIAL Core checks reach and consent per request.
 - `aidial_key`: `budget` with `cost_object` and `policy`. Both are required and the policy must already exist in Core.
+- The new attributes need DIAL Core 0.51.0 or newer: older versions answer 400 "unrecognized field" when one is set. Configurations that do not set them work unchanged with older Core versions, which was checked against Core 0.50.x with the integration and acceptance tests.
 - `aidial_alias`: `present_as = "router"` and `routers/<name>` targets. There is no router resource yet.
 - `aidial_model`: the `type` description lists `MODERATION` and `TRANSCRIPTION`, the types DIAL Core 0.51.0 adds. The provider never restricted `type`, so no behavior changes.
 

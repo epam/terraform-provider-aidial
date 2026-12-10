@@ -446,7 +446,7 @@ type appResourceDependencyModel struct {
 func resourceDependenciesAttribute() schema.ListNestedAttribute {
 	return schema.ListNestedAttribute{
 		Optional:    true,
-		Description: "Resources the application asks DIAL Core to grant it when a request starts (DIAL Core 0.51.0). A dependency is a request, not a grant: Core checks the initiator's reach and the required consent per request.",
+		Description: "Resources the application asks DIAL Core to grant it when a request starts. Needs DIAL Core 0.51.0 or newer: older versions answer 400. A dependency is a request, not a grant: Core checks the initiator's reach and the required consent per request.",
 		NestedObject: schema.NestedAttributeObject{
 			Attributes: map[string]schema.Attribute{
 				"link_id": schema.StringAttribute{Required: true, Validators: []validator.String{stringvalidator.LengthAtLeast(1)}, Description: "Identity of this entry within the application's declaration. It must be unique."},

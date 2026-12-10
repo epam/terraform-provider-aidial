@@ -108,7 +108,7 @@ variable "crm_client_secret" {
 ### Optional
 
 - `allow_user_external_services` (Boolean) Allow users to add their own external services to the application.
-- `analytics_secured` (Boolean) Whether analytics records of calls to the application are secured. DIAL Core 0.51.0 adds the flag; DIAL Core decides the value when it is not set.
+- `analytics_secured` (Boolean) Whether analytics records of calls to the application are secured. Needs DIAL Core 0.51.0 or newer (older versions answer 400). DIAL Core leaves it unset when you do not set it.
 - `application_properties` (Dynamic) Values for the properties of the application type schema (free-form object, sent to DIAL as-is).
 - `application_type_schema_id` (String) URI (`$id`) of the application type schema, for example the `schema_id` of an `aidial_application_type_schema`. Schema-based applications take no `endpoint`.
 - `base_url` (String) Application-level base URL that completes `interfaces` entries without their own `base_url`.
@@ -137,7 +137,7 @@ variable "crm_client_secret" {
 - `name` (String) Application name sent in the DIAL API request body. DIAL Core derives the name from the bucket and path, so it can be omitted; then it is read back from the API.
 - `override_name` (String) Override of the application name presented to clients.
 - `reference` (String) Reference identifier of the application. DIAL Core generates one when it is not set.
-- `resource_dependencies` (Attributes List) Resources the application asks DIAL Core to grant it when a request starts (DIAL Core 0.51.0). A dependency is a request, not a grant: Core checks the initiator's reach and the required consent per request. (see [below for nested schema](#nestedatt--resource_dependencies))
+- `resource_dependencies` (Attributes List) Resources the application asks DIAL Core to grant it when a request starts. Needs DIAL Core 0.51.0 or newer: older versions answer 400. A dependency is a request, not a grant: Core checks the initiator's reach and the required consent per request. (see [below for nested schema](#nestedatt--resource_dependencies))
 - `responses_defaults` (Dynamic) Default request parameters for Responses API requests (free-form object, sent to DIAL as-is).
 - `responses_endpoint` (String) Endpoint used for Responses API requests.
 - `routes` (Attributes Map) Routes of the application, keyed by route name. DIAL Core fills `order`, `methods`, `permissions`, `max_retry_attempts` and similar fields in when they are not set. Set `routes = {}` to remove all routes. (see [below for nested schema](#nestedatt--routes))

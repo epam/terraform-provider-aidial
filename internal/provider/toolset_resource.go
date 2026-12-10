@@ -223,7 +223,7 @@ func (r *toolsetResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				Description:   "MCP transport: `" + strings.Join(toolsetTransports, "` or `") + "`. DIAL Core defaults to `HTTP`.",
 			},
 			"forward_auth_token":      defaultedBool("Forward the caller's authorization token to the toolset. Defaults to false."),
-			"analytics_secured":       defaultedBool("Whether analytics records of calls to the toolset are secured. DIAL Core 0.51.0 adds the flag; DIAL Core decides the value when it is not set."),
+			"analytics_secured":       defaultedBool("Whether analytics records of calls to the toolset are secured. Needs DIAL Core 0.51.0 or newer (older versions answer 400). DIAL Core leaves it unset when you do not set it."),
 			"forward_per_request_key": defaultedBool("Forward the per-request key to the toolset. Defaults to false."),
 			"max_input_attachments":   schema.Int64Attribute{Optional: true, Description: "Maximum number of attachments in one request."},
 			"max_retry_attempts":      defaultedInt("Maximum number of retry attempts. DIAL Core defaults to 1."),

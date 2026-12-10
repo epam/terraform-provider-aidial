@@ -34,12 +34,12 @@ resource "aidial_alias" "example" {
 
 - `bucket` (String) Target DIAL bucket. Must be "public" or "platform".
 - `path` (String) Alias path inside the bucket, which is also the name the alias is invoked by. DIAL Core accepts letters, digits and `._%:@[]()-`, so it cannot contain `/`.
-- `present_as` (String) What the alias is shown as: `model`, `application`, `toolset` or `router`. An alias shown as a toolset must point at a toolset; one shown as a model or application cannot point at a toolset.
+- `present_as` (String) What the alias is shown as: `model`, `application`, `toolset` or `router`; `router` needs DIAL Core 0.51.0 or newer. An alias shown as a toolset must point at a toolset; one shown as a model or application cannot point at a toolset.
 - `target_path` (String) The deployment the alias points at: `models/<name>`, `applications/<name>`, `toolsets/<name>` or `routers/<name>`. DIAL Core does not check that the target exists.
 
 ### Optional
 
-- `analytics_secured` (Boolean) Whether analytics records of calls to the alias are secured. DIAL Core 0.51.0 adds the flag; DIAL Core decides the value when it is not set.
+- `analytics_secured` (Boolean) Whether analytics records of calls to the alias are secured. Needs DIAL Core 0.51.0 or newer (older versions answer 400). DIAL Core leaves it unset when you do not set it.
 - `description` (String) Alias description.
 - `description_keywords` (Set of String) Keywords that help find the alias by description.
 - `display_name` (String) Human-readable alias name.

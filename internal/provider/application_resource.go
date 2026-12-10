@@ -152,7 +152,7 @@ func (r *applicationResource) Schema(_ context.Context, _ resource.SchemaRequest
 				Optional:      true,
 				Computed:      true,
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
-				Description:   "Whether analytics records of calls to the application are secured. DIAL Core 0.51.0 adds the flag; DIAL Core decides the value when it is not set.",
+				Description:   "Whether analytics records of calls to the application are secured. Needs DIAL Core 0.51.0 or newer (older versions answer 400). DIAL Core leaves it unset when you do not set it.",
 			},
 			"max_retry_attempts": schema.Int64Attribute{
 				Optional:      true,
