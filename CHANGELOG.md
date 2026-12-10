@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- `aidial_router` resource and `aidial_router` and `aidial_file_router` data sources for the routers DIAL Core 0.51.0 adds. The DIAL Core router API is a preview and may change. A router declares `interfaces`, not an `endpoint` (DIAL Core answers 422 to an endpoint), and, like interceptors, accepts only the `platform` bucket and a path without `/`. Besides the shared attributes it has `mode` (`proxy` or `decision`), `decision` (`body`, `max_decisions`, `timeout_ms`), `application_type_schema_id` with `application_properties` (set together), `resource_dependencies` (DIAL Core accepts delegated links only) and `editor_url`. The provider does not check `decision` against `mode`: DIAL Core rejects `decision` unless `mode` is `decision`.
+- Needs DIAL Core 0.51.0 or newer. Existing configurations are unaffected.
+
+### Changed
+
+- `aidial_alias` can now target routers managed with `aidial_router` (`present_as = "router"`, `target_path = "routers/<name>"`). The provider does not check that the router exists.
+
 ## 0.3.8 - 2026-12-10
 
 ### Added
