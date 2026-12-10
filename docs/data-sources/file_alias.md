@@ -28,12 +28,13 @@ data "aidial_file_alias" "fast_chat" {
 
 ### Read-Only
 
+- `analytics_secured` (Boolean) Whether analytics records of calls to the alias are secured.
 - `description` (String) Alias description.
 - `description_keywords` (Set of String) Keywords that help find the alias by description.
 - `display_name` (String) Human-readable alias name.
 - `display_version` (String) Version shown for the alias.
 - `icon_url` (String) URL of the alias icon.
 - `intro` (String) Introductory text shown for the alias.
-- `present_as` (String) What the alias is shown as: `model`, `application` or `toolset`.
-- `target_path` (String) The deployment the alias points at: `models/<name>`, `applications/<name>` or `toolsets/<name>`.
+- `present_as` (String) What the alias is shown as: `model`, `application`, `toolset` or `router`.
+- `target_path` (String) The deployment the alias points at: `models/<name>`, `applications/<name>`, `toolsets/<name>` or `routers/<name>`.
 - `user_roles` (Set of String) Roles allowed to use the alias.

@@ -45,6 +45,7 @@ func toolsetDataSourceBodyAttributes() map[string]schema.Attribute {
 		"catalog_schema_id":       str("URI (`$id`) of the catalog schema describing `catalog_properties`."),
 		"transport":               str("MCP transport: `HTTP` or `SSE`."),
 		"forward_auth_token":      schema.BoolAttribute{Computed: true},
+		"analytics_secured":       schema.BoolAttribute{Computed: true},
 		"forward_per_request_key": schema.BoolAttribute{Computed: true},
 		"max_input_attachments":   schema.Int64Attribute{Computed: true},
 		"max_retry_attempts":      schema.Int64Attribute{Computed: true},

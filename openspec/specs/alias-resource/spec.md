@@ -64,7 +64,7 @@ The provider SHALL expose resource `aidial_alias` with `id` (computed, `<bucket>
 
 ### Requirement: aidial_alias attributes
 
-The resource SHALL expose `present_as` (required, one of `model`, `application`, `toolset`), `target_path` (required, `models/<name>`, `applications/<name>` or `toolsets/<name>`) and the optional attributes `user_roles`, `display_name`, `description`, `display_version`, `icon_url`, `intro` and `description_keywords`. `target_path` is sent as `target.path`; Core accepts no other target field, so none is exposed.
+The resource SHALL expose `present_as` (required, one of `model`, `application`, `toolset`, `router`; `router` is new in DIAL Core 0.51.0), `target_path` (required, `models/<name>`, `applications/<name>`, `toolsets/<name>` or `routers/<name>`) and the optional attributes `analytics_secured` (see `core-0-51-fields`), `user_roles`, `display_name`, `description`, `display_version`, `icon_url`, `intro` and `description_keywords`. `target_path` is sent as `target.path`; Core accepts no other target field, so none is exposed.
 
 #### Scenario: Minimal alias
 - **WHEN** a config sets only `bucket`, `path`, `present_as` and `target_path`
@@ -75,7 +75,7 @@ The resource SHALL expose `present_as` (required, one of `model`, `application`,
 - **THEN** validation fails at plan time
 
 #### Scenario: Unknown present_as
-- **WHEN** `present_as` is not `model`, `application` or `toolset`
+- **WHEN** `present_as` is not `model`, `application`, `toolset` or `router`
 - **THEN** validation fails at plan time
 
 #### Scenario: target_path required
@@ -83,7 +83,7 @@ The resource SHALL expose `present_as` (required, one of `model`, `application`,
 - **THEN** validation fails at plan time
 
 #### Scenario: Malformed target_path
-- **WHEN** `target_path` does not start with `models/`, `applications/` or `toolsets/` followed by a non-empty name
+- **WHEN** `target_path` does not start with `models/`, `applications/`, `toolsets/` or `routers/` followed by a non-empty name
 - **THEN** validation fails at plan time
 
 #### Scenario: present_as and target kind
@@ -93,6 +93,10 @@ The resource SHALL expose `present_as` (required, one of `model`, `application`,
 #### Scenario: Description keywords
 - **WHEN** `description_keywords` is configured
 - **THEN** it is sent as `descriptionKeywords` and read back as a set of strings
+
+#### Scenario: Router alias
+- **WHEN** `present_as` is `router` and `target_path` is `routers/<name>`
+- **THEN** validation passes, and the kind of the target is left to Core
 
 ### Requirement: Alias create, read, update, delete
 

@@ -56,6 +56,7 @@ type applicationBody struct {
 	ViewerURL               types.String `tfsdk:"viewer_url"`
 	ApplicationTypeSchemaID types.String `tfsdk:"application_type_schema_id"`
 	ForwardAuthToken        types.Bool   `tfsdk:"forward_auth_token"`
+	AnalyticsSecured        types.Bool   `tfsdk:"analytics_secured"`
 	MaxRetryAttempts        types.Int64  `tfsdk:"max_retry_attempts"`
 
 	UserRoles      types.Set    `tfsdk:"user_roles"`
@@ -81,9 +82,10 @@ type applicationBody struct {
 	DescriptionKeywords  types.Set `tfsdk:"description_keywords"`
 	Dependencies         types.Set `tfsdk:"dependencies"`
 
-	Mcp              types.Object `tfsdk:"mcp"`
-	Routes           types.Map    `tfsdk:"routes"`
-	ExternalServices types.Map    `tfsdk:"external_services"`
+	Mcp                  types.Object `tfsdk:"mcp"`
+	ResourceDependencies types.List   `tfsdk:"resource_dependencies"`
+	Routes               types.Map    `tfsdk:"routes"`
+	ExternalServices     types.Map    `tfsdk:"external_services"`
 }
 
 func (r *applicationResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -145,6 +147,12 @@ func (r *applicationResource) Schema(_ context.Context, _ resource.SchemaRequest
 				Computed:      true,
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 				Description:   "Forward the caller's authorization token to the application. DIAL Core defaults to false.",
+			},
+			"analytics_secured": schema.BoolAttribute{
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+				Description:   "Whether analytics records of calls to the application are secured. DIAL Core 0.51.0 adds the flag; DIAL Core decides the value when it is not set.",
 			},
 			"max_retry_attempts": schema.Int64Attribute{
 				Optional:      true,
@@ -266,6 +274,7 @@ func applicationFromPlan(ctx context.Context, plan applicationModel) (*client.Ap
 		ViewerURL:               stringPointer(plan.ViewerURL),
 		ApplicationTypeSchemaID: stringPointer(plan.ApplicationTypeSchemaID),
 		ForwardAuthToken:        boolPointer(plan.ForwardAuthToken),
+		AnalyticsSecured:        boolPointer(plan.AnalyticsSecured),
 		MaxRetryAttempts:        int64Pointer(plan.MaxRetryAttempts),
 
 		ResponsesEndpoint:         stringPointer(plan.ResponsesEndpoint),
@@ -334,6 +343,9 @@ func applicationFromPlan(ctx context.Context, plan applicationModel) (*client.Ap
 	if ic.Mcp, err = mcpFromObject(ctx, plan.Mcp); err != nil {
 		return nil, err
 	}
+	if ic.ResourceDependencies, err = resourceDependenciesFromList(ctx, plan.ResourceDependencies); err != nil {
+		return nil, err
+	}
 	if ic.Routes, err = routesFromMap(ctx, plan.Routes); err != nil {
 		return nil, err
 	}
@@ -364,6 +376,7 @@ func setApplicationBodyState(ctx context.Context, state *applicationBody, ic *cl
 	state.ViewerURL = stringValue(ic.ViewerURL)
 	state.ApplicationTypeSchemaID = stringValue(ic.ApplicationTypeSchemaID)
 	state.ForwardAuthToken = boolValue(ic.ForwardAuthToken)
+	state.AnalyticsSecured = boolValue(ic.AnalyticsSecured)
 	state.MaxRetryAttempts = int64Value(ic.MaxRetryAttempts)
 
 	userRoles, err := stringSetFromAPI(ctx, ic.UserRoles)
@@ -438,6 +451,9 @@ func setApplicationBodyState(ctx context.Context, state *applicationBody, ic *cl
 	}
 
 	if state.Mcp, err = mcpToObject(ctx, ic.Mcp); err != nil {
+		return err
+	}
+	if state.ResourceDependencies, err = resourceDependenciesToList(ctx, state.ResourceDependencies, ic.ResourceDependencies); err != nil {
 		return err
 	}
 	if state.Routes, err = routesToMap(ctx, state.Routes, ic.Routes); err != nil {

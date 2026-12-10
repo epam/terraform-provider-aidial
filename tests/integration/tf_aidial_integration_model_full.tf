@@ -35,6 +35,7 @@ resource "aidial_model" "tf_aidial_integration_model_full" {
   ]
 
   forward_auth_token = false
+  analytics_secured  = true
   max_retry_attempts = 5
 
   features = {

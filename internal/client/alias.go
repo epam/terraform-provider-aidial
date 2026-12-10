@@ -28,6 +28,7 @@ type Alias struct {
 	IconURL          *string      `json:"iconUrl,omitempty"`
 	Intro            *string      `json:"intro,omitempty"`
 	DescriptionWords *[]string    `json:"descriptionKeywords,omitempty"`
+	AnalyticsSecured *bool        `json:"analyticsSecured,omitempty"`
 }
 
 func (c *Client) aliasURL(bucket, path string) string {

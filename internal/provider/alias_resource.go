@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -29,11 +30,11 @@ var (
 var aliasBuckets = []string{"public", "platform"}
 
 // aliasPresentations are the values of Core's AliasPresentation.
-var aliasPresentations = []string{"model", "application", "toolset"}
+var aliasPresentations = []string{"model", "application", "toolset", "router"}
 
 // aliasTargetPathPattern is the target path form Core accepts: the kind
 // followed by one name segment.
-var aliasTargetPathPattern = regexp.MustCompile(`^(models|applications|toolsets)/[^/]+$`)
+var aliasTargetPathPattern = regexp.MustCompile(`^(models|applications|toolsets|routers)/[^/]+$`)
 
 type aliasResource struct {
 	client *client.Client
@@ -54,15 +55,16 @@ type aliasModel struct {
 // separate so that all three entry points (resource, data source, file data
 // source) share one mapping.
 type aliasBody struct {
-	PresentAs       types.String `tfsdk:"present_as"`
-	TargetPath      types.String `tfsdk:"target_path"`
-	DisplayName     types.String `tfsdk:"display_name"`
-	Description     types.String `tfsdk:"description"`
-	DisplayVersion  types.String `tfsdk:"display_version"`
-	IconURL         types.String `tfsdk:"icon_url"`
-	Intro           types.String `tfsdk:"intro"`
-	UserRoles       types.Set    `tfsdk:"user_roles"`
-	DescriptionKeys types.Set    `tfsdk:"description_keywords"`
+	PresentAs        types.String `tfsdk:"present_as"`
+	TargetPath       types.String `tfsdk:"target_path"`
+	DisplayName      types.String `tfsdk:"display_name"`
+	Description      types.String `tfsdk:"description"`
+	DisplayVersion   types.String `tfsdk:"display_version"`
+	IconURL          types.String `tfsdk:"icon_url"`
+	Intro            types.String `tfsdk:"intro"`
+	UserRoles        types.Set    `tfsdk:"user_roles"`
+	DescriptionKeys  types.Set    `tfsdk:"description_keywords"`
+	AnalyticsSecured types.Bool   `tfsdk:"analytics_secured"`
 }
 
 func (r *aliasResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -108,19 +110,25 @@ func (r *aliasResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 			"present_as": schema.StringAttribute{
 				Required:    true,
 				Validators:  []validator.String{stringvalidator.OneOf(aliasPresentations...)},
-				Description: "What the alias is shown as: `model`, `application` or `toolset`. An alias shown as a toolset must point at a toolset; one shown as a model or application cannot point at a toolset.",
+				Description: "What the alias is shown as: `model`, `application`, `toolset` or `router`. An alias shown as a toolset must point at a toolset; one shown as a model or application cannot point at a toolset.",
 			},
 			"target_path": schema.StringAttribute{
 				Required:    true,
-				Validators:  []validator.String{stringvalidator.RegexMatches(aliasTargetPathPattern, "must be models/<name>, applications/<name> or toolsets/<name>")},
-				Description: "The deployment the alias points at: `models/<name>`, `applications/<name>` or `toolsets/<name>`. DIAL Core does not check that the target exists.",
+				Validators:  []validator.String{stringvalidator.RegexMatches(aliasTargetPathPattern, "must be models/<name>, applications/<name>, toolsets/<name> or routers/<name>")},
+				Description: "The deployment the alias points at: `models/<name>`, `applications/<name>`, `toolsets/<name>` or `routers/<name>`. DIAL Core does not check that the target exists.",
 			},
 			"display_name":    str("Human-readable alias name."),
 			"description":     str("Alias description."),
 			"display_version": str("Version shown for the alias."),
 			"icon_url":        str("URL of the alias icon."),
 			"intro":           str("Introductory text shown for the alias."),
-			"user_roles":      schema.SetAttribute{Optional: true, ElementType: types.StringType, Description: "Roles allowed to use the alias."},
+			"analytics_secured": schema.BoolAttribute{
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+				Description:   "Whether analytics records of calls to the alias are secured. DIAL Core 0.51.0 adds the flag; DIAL Core decides the value when it is not set.",
+			},
+			"user_roles": schema.SetAttribute{Optional: true, ElementType: types.StringType, Description: "Roles allowed to use the alias."},
 			"description_keywords": schema.SetAttribute{
 				Optional:    true,
 				ElementType: types.StringType,
@@ -172,14 +180,15 @@ func (r *aliasResource) ValidateConfig(ctx context.Context, req resource.Validat
 // attributes are not sent; a configured empty set is sent as [].
 func aliasFromPlan(ctx context.Context, plan aliasModel) (*client.Alias, error) {
 	a := &client.Alias{
-		Name:           plan.Name.ValueString(),
-		PresentAs:      plan.PresentAs.ValueString(),
-		Target:         &client.AliasTarget{Path: plan.TargetPath.ValueString()},
-		DisplayName:    stringPointer(plan.DisplayName),
-		Description:    stringPointer(plan.Description),
-		DisplayVersion: stringPointer(plan.DisplayVersion),
-		IconURL:        stringPointer(plan.IconURL),
-		Intro:          stringPointer(plan.Intro),
+		Name:             plan.Name.ValueString(),
+		PresentAs:        plan.PresentAs.ValueString(),
+		Target:           &client.AliasTarget{Path: plan.TargetPath.ValueString()},
+		DisplayName:      stringPointer(plan.DisplayName),
+		Description:      stringPointer(plan.Description),
+		DisplayVersion:   stringPointer(plan.DisplayVersion),
+		IconURL:          stringPointer(plan.IconURL),
+		Intro:            stringPointer(plan.Intro),
+		AnalyticsSecured: boolPointer(plan.AnalyticsSecured),
 	}
 
 	userRoles, err := stringSetToAPI(ctx, plan.UserRoles)
@@ -216,6 +225,7 @@ func setAliasBodyState(ctx context.Context, state *aliasBody, a *client.Alias) e
 	state.DisplayVersion = stringValue(a.DisplayVersion)
 	state.IconURL = stringValue(a.IconURL)
 	state.Intro = stringValue(a.Intro)
+	state.AnalyticsSecured = boolValue(a.AnalyticsSecured)
 
 	userRoles, err := stringSetFromAPI(ctx, a.UserRoles)
 	if err != nil {

@@ -28,6 +28,7 @@ data "aidial_file_interceptor" "filter" {
 
 ### Read-Only
 
+- `analytics_secured` (Boolean) Whether analytics records of calls to the interceptor are secured.
 - `base_url` (String) Interceptor-level base URL that completes `interfaces` entries without their own `base_url`.
 - `catalog_properties` (Dynamic) Catalog metadata of the interceptor (free-form object).
 - `catalog_schema_id` (String) URI (`$id`) of the catalog schema describing `catalog_properties`.

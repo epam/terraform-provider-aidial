@@ -36,6 +36,7 @@ type fileModelDataSourceModel struct {
 	EndOfService        types.String `tfsdk:"end_of_service"`
 	Provider            types.String `tfsdk:"provider_name"`
 	ForwardAuthToken    types.Bool   `tfsdk:"forward_auth_token"`
+	AnalyticsSecured    types.Bool   `tfsdk:"analytics_secured"`
 	MaxRetryAttempts    types.Int64  `tfsdk:"max_retry_attempts"`
 	MaxInputAttachments types.Int64  `tfsdk:"max_input_attachments"`
 	Author              types.String `tfsdk:"author"`
@@ -98,6 +99,7 @@ func (d *fileModelDataSource) Schema(_ context.Context, _ datasource.SchemaReque
 			"end_of_service":        schema.StringAttribute{Computed: true},
 			"provider_name":         schema.StringAttribute{Computed: true},
 			"forward_auth_token":    schema.BoolAttribute{Computed: true},
+			"analytics_secured":     schema.BoolAttribute{Computed: true},
 			"max_retry_attempts":    schema.Int64Attribute{Computed: true},
 			"max_input_attachments": schema.Int64Attribute{Computed: true},
 			"author":                schema.StringAttribute{Computed: true},
@@ -258,6 +260,7 @@ func (d *fileModelDataSource) Read(ctx context.Context, req datasource.ReadReque
 	config.EndOfService = full.EndOfService
 	config.Provider = full.Provider
 	config.ForwardAuthToken = full.ForwardAuthToken
+	config.AnalyticsSecured = full.AnalyticsSecured
 	config.MaxRetryAttempts = full.MaxRetryAttempts
 	config.MaxInputAttachments = full.MaxInputAttachments
 	config.Author = full.Author

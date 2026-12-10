@@ -51,6 +51,7 @@ type modelResourceModel struct {
 	EndOfService        types.String `tfsdk:"end_of_service"`
 	Provider            types.String `tfsdk:"provider_name"`
 	ForwardAuthToken    types.Bool   `tfsdk:"forward_auth_token"`
+	AnalyticsSecured    types.Bool   `tfsdk:"analytics_secured"`
 	MaxRetryAttempts    types.Int64  `tfsdk:"max_retry_attempts"`
 	MaxInputAttachments types.Int64  `tfsdk:"max_input_attachments"`
 	Author              types.String `tfsdk:"author"`
@@ -307,7 +308,7 @@ func (r *modelResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 			},
 			"type": schema.StringAttribute{
 				Required:    true,
-				Description: "DIAL model type, for example CHAT.",
+				Description: "DIAL model type: `CHAT`, `COMPLETION`, `EMBEDDING`, `MODERATION` or `TRANSCRIPTION`.",
 			},
 			"display_name": schema.StringAttribute{
 				Optional:    true,
@@ -353,6 +354,10 @@ func (r *modelResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 			},
 			"provider_name": schema.StringAttribute{
 				Optional: true,
+			},
+			"analytics_secured": schema.BoolAttribute{
+				Optional: true,
+				Computed: true,
 			},
 			"forward_auth_token": schema.BoolAttribute{
 				Optional: true,
@@ -534,6 +539,9 @@ func modelFromPlan(ctx context.Context, plan modelResourceModel) (*client.Model,
 	if !plan.ForwardAuthToken.IsNull() && !plan.ForwardAuthToken.IsUnknown() {
 		result.ForwardAuthToken = boolPointer(plan.ForwardAuthToken)
 	}
+	if !plan.AnalyticsSecured.IsNull() && !plan.AnalyticsSecured.IsUnknown() {
+		result.AnalyticsSecured = boolPointer(plan.AnalyticsSecured)
+	}
 	if !plan.MaxRetryAttempts.IsNull() && !plan.MaxRetryAttempts.IsUnknown() {
 		result.MaxRetryAttempts = int64Pointer(plan.MaxRetryAttempts)
 	}
@@ -703,6 +711,7 @@ func setModelState(ctx context.Context, state *modelResourceModel, model *client
 	state.EndOfService = stringValue(model.EndOfService)
 	state.Provider = stringValue(model.Provider)
 	state.ForwardAuthToken = boolValue(model.ForwardAuthToken)
+	state.AnalyticsSecured = boolValue(model.AnalyticsSecured)
 	state.MaxRetryAttempts = int64Value(model.MaxRetryAttempts)
 	state.MaxInputAttachments = int64Value(model.MaxInputAttachments)
 	state.Author = stringValue(model.Author)

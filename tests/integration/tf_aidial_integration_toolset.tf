@@ -6,6 +6,8 @@ resource "aidial_toolset" "tf_aidial_integration_toolset" {
   endpoint    = "http://toolset.example.invalid/mcp"
   transport   = "HTTP"
 
+  analytics_secured = true
+
   allowed_tools = ["search", "fetch"]
   user_roles    = ["ci-role"]
 

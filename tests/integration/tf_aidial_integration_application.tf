@@ -8,6 +8,23 @@ resource "aidial_application" "tf_aidial_integration_application" {
   user_roles         = ["ci-role"]
   max_retry_attempts = 2
 
+  analytics_secured = true
+
+  resource_dependencies = [
+    {
+      link_id    = "policies"
+      access     = ["READ", "WRITE"]
+      target_url = "files/{current-user}/policies/"
+      required   = true
+    },
+    {
+      # required and delegate stay unset: Core omits them when false, and they read back as false.
+      link_id    = "reference"
+      access     = ["READ"]
+      target_url = "files/public/reference/"
+    },
+  ]
+
   default_headers = {
     "X-Team" = "ci"
   }

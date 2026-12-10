@@ -126,9 +126,10 @@ func newApplicationPlan(endpoint string) applicationModel {
 			MaxInputAttachments: types.Int64Null(), AllowUserExternalServices: types.BoolNull(),
 			InputAttachmentTypes: types.SetNull(types.StringType),
 			DescriptionKeywords:  types.SetUnknown(types.StringType), Dependencies: types.SetUnknown(types.StringType),
-			Mcp:              types.ObjectNull(appMcpAttrTypes),
-			Routes:           types.MapUnknown(types.ObjectType{AttrTypes: appRouteAttrTypes}),
-			ExternalServices: types.MapNull(types.ObjectType{AttrTypes: appServiceAttrTypes}),
+			Mcp:                  types.ObjectNull(appMcpAttrTypes),
+			ResourceDependencies: types.ListNull(types.ObjectType{AttrTypes: appResourceDependencyAttrTypes}),
+			Routes:               types.MapUnknown(types.ObjectType{AttrTypes: appRouteAttrTypes}),
+			ExternalServices:     types.MapNull(types.ObjectType{AttrTypes: appServiceAttrTypes}),
 		},
 	}
 }

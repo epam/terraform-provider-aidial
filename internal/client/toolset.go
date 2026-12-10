@@ -52,6 +52,7 @@ type ToolSet struct {
 	CatalogSchemaID      *string                   `json:"catalog_schema_id,omitempty"`
 	Transport            *string                   `json:"transport,omitempty"`
 	ForwardAuthToken     *bool                     `json:"forward_auth_token,omitempty"`
+	AnalyticsSecured     *bool                     `json:"analytics_secured,omitempty"`
 	ForwardPerRequestKey *bool                     `json:"forward_per_request_key,omitempty"`
 	MaxInputAttachments  *int64                    `json:"max_input_attachments,omitempty"`
 	MaxRetryAttempts     *int64                    `json:"max_retry_attempts,omitempty"`

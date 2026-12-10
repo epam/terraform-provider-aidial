@@ -17,6 +17,7 @@ resource "aidial_alias" "tf_aidial_integration_alias" {
   display_version      = "1.0"
   icon_url             = "http://icon.example.invalid/alias.png"
   intro                = "Hello from the CI alias"
+  analytics_secured    = true
   user_roles           = ["ci-role"]
   description_keywords = ["ci", "alias"]
 }

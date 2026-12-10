@@ -51,7 +51,13 @@ info:
     The value is a JSON object with the features of the deployment: the flags configured in `features` of the model or application in the DIAL Core config.
 
     DIAL Core always sets this header itself, so a value sent by a client is overwritten and never reaches the deployment.
-  version: 0.50.8
+
+    # Deployment id
+
+    DIAL Core adds the `X-DIAL-DEPLOYMENT-ID` header with the name of the called deployment to every request it forwards to a deployment, whatever the interface mode. When the deployment has `overrideName`, the path and `X-DIAL-OVERRIDE-NAME` carry that name, and this header still carries the DIAL deployment name.
+
+    DIAL Core always sets this header itself, so a value sent by a client is overwritten and never reaches the deployment.
+  version: 0.51.0-rc.6
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0.html
@@ -61,6 +67,7 @@ security:
 - ApiKeyAuth: []
 tags:
 - name: Admin
+- name: Admin Consent
 - name: Aliases
 - name: Anthropic
 - name: Applications
@@ -83,6 +90,8 @@ tags:
 - name: Models
 - name: Notifications
 - name: Org units
+- name: Packages
+- name: Plugins
 - name: Policies
 - name: Policy Assignments
 - name: Projects
@@ -90,6 +99,7 @@ tags:
 - name: Publications
 - name: Responses API
 - name: Roles
+- name: Routers
 - name: Routes
 - name: Schemas
 - name: Sharing
@@ -211,6 +221,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorData"
+        "402":
+          description: "With enforced budgets, no budget for the model, to the client's own request, directly or through an alias: `billing_error` with a message naming the model and the cost object, `x-should-retry: false` and no `retry-after`; with an interceptor in front of the model, global interceptors included, the client gets what the interceptor answers"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnthropicErrorData"
         "403":
           description: Forbidden
           content:
@@ -1545,11 +1561,20 @@ paths:
               schema:
                 type: string
         "400":
-          description: Bad request
+          description: "Bad request. With enforced budgets, no budget for the model gives the client's own request, directly or through an alias (not a background one), a `text/plain` message naming the model and the cost object, with `x-should-retry: false` and no `retry-after`; with an interceptor in front of the model, global interceptors included, the client gets what the interceptor answers"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorData"
+            text/plain:
+              schema:
+                type: string
+          headers:
+            x-should-retry:
+              description: '`false` on the no-budget refusal'
+              required: false
+              schema:
+                type: string
         "403":
           description: Forbidden
           content:
@@ -1569,7 +1594,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "429":
-          description: Rate limit exceeded
+          description: "DIAL limit reached. A reached day/week/month spend cap, or with enforced budgets used-up budgets for the model, gives an error of type `usage_limit_reached` with `resets_at` (Unix seconds) and `limit_window_minutes`, `retry-after` and the `x-codex-primary-*` headers at 100; an unreadable spend counter of a caller with a cost limit gives an error without `retry-after`; a token, request or per-minute cost limit gives an error with `retry-after`; with enforced budgets, no budget for the model gives a call made with a per-request key an error naming the model and the cost object, with `x-should-retry: false` and no `retry-after`"
           content:
             application/json:
               schema:
@@ -1916,11 +1941,20 @@ paths:
               schema:
                 type: string
         "400":
-          description: Bad request
+          description: "Bad request. With enforced budgets, no budget for the model gives the client's own request, directly or through an alias (not a background one), a `text/plain` message naming the model and the cost object, with `x-should-retry: false` and no `retry-after`; with an interceptor in front of the model, global interceptors included, the client gets what the interceptor answers"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorData"
+            text/plain:
+              schema:
+                type: string
+          headers:
+            x-should-retry:
+              description: '`false` on the no-budget refusal'
+              required: false
+              schema:
+                type: string
         "401":
           description: Invalid Authentication
           content:
@@ -1951,7 +1985,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "429":
-          description: Rate limit reached.
+          description: "DIAL limit reached. A reached day/week/month spend cap, or with enforced budgets used-up budgets for the model, gives an error of type `usage_limit_reached` with `resets_at` (Unix seconds) and `limit_window_minutes`, `retry-after` and the `x-codex-primary-*` headers at 100; an unreadable spend counter of a caller with a cost limit gives an error without `retry-after`; a token, request or per-minute cost limit gives an error with `retry-after`; with enforced budgets, no budget for the model gives a call made with a per-request key an error naming the model and the cost object, with `x-should-retry: false` and no `retry-after`"
           content:
             application/json:
               schema:
@@ -2129,6 +2163,131 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
       x-preview: true
+  /v1/admin-consent/{deployment_id}:
+    get:
+      tags:
+      - Admin Consent
+      summary: "/v1/admin-consent/{deployment_id}"
+      description: Returns the admin consent status of an application's declared resource dependencies. `consented` is true only while a stored approval exists and matches the current declaration — exactly what request-time resolution enforces. `stale` marks an approval the declaration has since changed away from; the last approval stays visible for re-approval. Explicit administrators only.
+      operationId: getApplicationAdminConsentStatus
+      parameters:
+      - name: deployment_id
+        in: path
+        description: "The application's deployment id, as in `/v1/consent/{deployment_id}`: a config application name or `applications/{bucket}/{path}`. Admin consent applies to applications only; any other deployment is 404."
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminConsentStatus"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+    post:
+      tags:
+      - Admin Consent
+      summary: "/v1/admin-consent/{deployment_id}"
+      description: "Approves the reviewed resource dependencies for every user; each user still gets only what they can reach themselves. The body lists the resources the administrator reviewed; if the declaration changed since, the call fails with 409 and nothing is stored. A later change of an entry's url or access, or an added, removed or reordered entry, invalidates the approval. Explicit administrators only; 400 when the body is missing or malformed or the application declares no dependencies."
+      operationId: grantApplicationAdminConsent
+      parameters:
+      - name: deployment_id
+        in: path
+        description: "The application's deployment id, as in `/v1/consent/{deployment_id}`: a config application name or `applications/{bucket}/{path}`. Admin consent applies to applications only; any other deployment is 404."
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantAdminConsentRequest"
+        required: true
+      responses:
+        "200":
+          description: Success
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+    delete:
+      tags:
+      - Admin Consent
+      summary: "/v1/admin-consent/{deployment_id}"
+      description: Withdraws the admin consent. Calls started after the withdrawal no longer receive the dependencies; a per-request key already issued keeps its grants until it expires. Explicit administrators only.
+      operationId: withdrawApplicationAdminConsent
+      parameters:
+      - name: deployment_id
+        in: path
+        description: "The application's deployment id, as in `/v1/consent/{deployment_id}`: a config application name or `applications/{bucket}/{path}`. Admin consent applies to applications only; any other deployment is 404."
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Success
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
   /v1/admin/apply:
     post:
       tags:
@@ -2679,6 +2838,83 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
       x-preview: true
+  /v1/admin/config/file/plugins:
+    get:
+      tags:
+      - Admin
+      summary: /v1/admin/config/file/plugins
+      operationId: listFileConfigPlugins
+      responses:
+        "200":
+          description: List of file-sourced plugins
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileConfigControllerItemsResponseFileConfigControllerNamedEntity"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "405":
+          description: Method Not Allowed
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
+  /v1/admin/config/file/plugins/{name}:
+    get:
+      tags:
+      - Admin
+      summary: "/v1/admin/config/file/plugins/{name}"
+      operationId: getFileConfigPlugin
+      parameters:
+      - name: name
+        in: path
+        description: Plugin name
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: "#/components/schemas/Plugin"
+                - $ref: "#/components/schemas/EntityMetadata"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "405":
+          description: Method Not Allowed
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
   /v1/admin/config/file/roles:
     get:
       tags:
@@ -2734,6 +2970,83 @@ paths:
               schema:
                 allOf:
                 - $ref: "#/components/schemas/Role"
+                - $ref: "#/components/schemas/EntityMetadata"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "405":
+          description: Method Not Allowed
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
+  /v1/admin/config/file/routers:
+    get:
+      tags:
+      - Admin
+      summary: /v1/admin/config/file/routers
+      operationId: listFileConfigRouters
+      responses:
+        "200":
+          description: List of file-sourced routers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileConfigControllerItemsResponseFileConfigControllerNamedEntity"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "405":
+          description: Method Not Allowed
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
+  /v1/admin/config/file/routers/{name}:
+    get:
+      tags:
+      - Admin
+      summary: "/v1/admin/config/file/routers/{name}"
+      operationId: getFileConfigRouter
+      parameters:
+      - name: name
+        in: path
+        description: Router name
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: "#/components/schemas/Router"
                 - $ref: "#/components/schemas/EntityMetadata"
         "403":
           description: Forbidden
@@ -3175,6 +3488,26 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
       x-preview: true
+  /v1/admin/plugin-providers:
+    get:
+      tags:
+      - Admin
+      summary: /v1/admin/plugin-providers
+      operationId: listPluginProviders
+      responses:
+        "200":
+          description: "The plugin providers loaded at start, ordered by id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListPluginProviderItem"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
   /v1/admin/system-export:
     post:
       tags:
@@ -3210,6 +3543,53 @@ paths:
       - name: scope
         in: query
         description: "Comma-separated, case-insensitive list of the buckets to export: public, platform. May be repeated, the lists are combined. All buckets when omitted."
+        required: false
+        schema:
+          type: string
+  /v1/admin/system-import:
+    post:
+      tags:
+      - Admin
+      summary: /v1/admin/system-import
+      operationId: systemImport
+      requestBody:
+        content:
+          application/zip:
+            schema:
+              type: string
+              format: binary
+        required: true
+      responses:
+        "200":
+          description: "Newline-delimited JSON: progress lines while the replace runs, then a final status line"
+          content:
+            application/x-ndjson:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: "The archive is missing, malformed or not accepted by this version"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "408":
+          description: No bytes were received from the client for adminSystemImport.stallTimeout
+        "409":
+          description: "Another system import already holds the guard, retry later"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
+      parameters:
+      - name: mode
+        in: query
+        description: merge (the default) writes the archive's blobs over the buckets and deletes nothing; replace first deletes the blobs of each bucket that the archive has blobs for. Case-insensitive.
         required: false
         schema:
           type: string
@@ -3585,7 +3965,11 @@ paths:
                     dial:applicationTypePlaybackSupport:
                       type: boolean
                     dial:applicationTypeBucketCopy:
-                      type: boolean
+                      type: string
+                      enum:
+                      - ENABLED
+                      - DISABLED
+                      default: DISABLED
                     dial:applicationTypeSchemaEndpoint:
                       type: string
                       description: URL to retrieve JSON schema of the application.
@@ -4842,6 +5226,32 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
       x-preview: true
+  /v1/consent:
+    get:
+      tags:
+      - User Consent
+      summary: /v1/consent
+      description: Lists the caller's consents to applications' resource entries. Only a user's own token is served; a project API key and a per-request key get 403.
+      operationId: listUserResourceConsents
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceConsentList"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
   /v1/consent/{deployment_id}:
     get:
       tags:
@@ -4901,7 +5311,7 @@ paths:
       tags:
       - User Consent
       summary: "/v1/consent/{deployment_id}"
-      description: "Call this endpoint to accept user's consent for the deployment id.      \n"
+      description: "Call this endpoint to accept user's consent for the deployment id. With `resourceConsent`, records the user's consent to the application's resource entries: `*` (the star) for any application, any other entry as the application declares it, within the declared rights. Only a user's own token may send `resourceConsent`; both parts are checked before either is written.      \n"
       operationId: acceptUserConsent
       parameters:
       - name: deployment_id
@@ -4953,6 +5363,40 @@ paths:
       - lang: cURL
         label: CURL
         source: "curl -X POST https://chat.<company>.com/v1/consent/{deployment_id} \\\n  -H \"Api-Key: DIAL_API_KEY\"            \n"
+    delete:
+      tags:
+      - User Consent
+      summary: "/v1/consent/{deployment_id}"
+      description: "Revokes the caller's consent to an application's resource entries, or only the entry named by `url`. `deployment_id` is the record name as `GET /v1/consent` lists it, URL-encoded as a path segment; it is not resolved as an alias. Answers 200 also when nothing was stored, so an id with no record removes nothing; the deployment consent is kept."
+      operationId: revokeUserResourceConsent
+      parameters:
+      - name: deployment_id
+        in: path
+        description: "The application's name as `GET /v1/consent` lists it, URL-encoded as a path segment; an id with no record answers 200 and removes nothing"
+        required: true
+        schema:
+          type: string
+      - name: url
+        in: query
+        description: "Only this entry, `*` for the star"
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Success
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
   /v1/conversations/{bucket}/{conversation_path}:
     get:
       tags:
@@ -5198,7 +5642,7 @@ paths:
       parameters:
       - name: type
         in: query
-        description: "Filter deployment names by kind (model, application, toolset). Defaults to all kinds."
+        description: "Filter deployment names by kind (model, application, toolset, router). Defaults to all kinds."
         required: false
         schema:
           type: array
@@ -5208,6 +5652,7 @@ paths:
             - model
             - application
             - toolset
+            - router
       responses:
         "200":
           description: Success
@@ -5248,6 +5693,13 @@ paths:
             - mcp
             - custom_ui
             - all
+      - name: fields
+        in: query
+        required: false
+        schema:
+          type: string
+        example: "display_name,features(rate,tokenize)"
+        description: "Return only the listed fields of each deployment, as comma-separated names of the response. Top-level names are snake_case; names inside a nested object are the ones that object has, such as `rewritePath` inside each entry of `routes`. Parentheses select inside a field: `features(rate,tokenize)`. `*` stands for every member at its level: `routes(*(rewritePath))` keeps `rewritePath` of every route, and `*(en)` narrows every object member to `en`. A selection narrows objects, also inside arrays; any other value stays as it is, and an object left with no members is `{}`. `id` and `object` are always returned. A name that no field has is ignored. At most 1024 bytes and 5 levels. Without it, all fields are returned."
       responses:
         "200":
           description: Success
@@ -7575,6 +8027,143 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorData"
+  /v1/metadata/packages/{bucket}/{path}:
+    get:
+      tags:
+      - Packages
+      summary: "/v1/metadata/packages/{bucket}/{path}"
+      operationId: getPackageMetadata
+      parameters:
+      - name: bucket
+        in: path
+        description: The target bucket.
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: "Empty to list the packages, or a package name."
+        required: true
+        schema:
+          type: string
+      - name: token
+        in: query
+        description: The token from the previous request to request next items.
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        description: Limit on the number of items in the response.
+        required: false
+        schema:
+          type: integer
+      - name: recursive
+        in: query
+        description: "If true, returns items recursively without nested folder metadata."
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetadataBase"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+  /v1/metadata/plugins/{bucket}/{path}:
+    get:
+      tags:
+      - Plugins
+      summary: "/v1/metadata/plugins/{bucket}/{path}"
+      operationId: getPluginMetadata
+      parameters:
+      - name: bucket
+        in: path
+        description: The target bucket.
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: "The parameter specifies path to the requested directory or application, for example: `folder1/folder2/` or `folder1/application_name/`. Note, it could be empty if you want to list the root folder."
+        required: true
+        schema:
+          type: string
+      - name: token
+        in: query
+        description: The token from the previous request to request next items.
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        description: Limit on the number of items in the response.
+        required: false
+        schema:
+          type: integer
+      - name: recursive
+        in: query
+        description: "If true, returns items recursively without nested folder metadata."
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetadataBase"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
   /v1/metadata/policies/{bucket}/{path}:
     get:
       tags:
@@ -7687,6 +8276,85 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MetadataBase"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+  /v1/metadata/projects/{bucket}/{path}/files/{filePath}:
+    get:
+      tags:
+      - Files
+      - Projects
+      summary: "/v1/metadata/projects/{bucket}/{path}/files/{filePath}"
+      operationId: getProjectFileMetadataV1
+      parameters:
+      - name: bucket
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Owning resource path before the first files segment
+        required: true
+        schema:
+          type: string
+      - name: filePath
+        in: path
+        description: Relative file path or folder ending in /
+        required: true
+        schema:
+          type: string
+      - name: token
+        in: query
+        description: Continuation token from the previous folder listing
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        description: "Page size, default 100, range 0..1000"
+        required: false
+        schema:
+          type: integer
+      - name: recursive
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: permissions
+        in: query
+        description: Include owning-resource permissions on every node
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          description: "File metadata with file ETag and owning resource reference, or a folder listing"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileMetadata"
         "400":
           description: Bad request
           content:
@@ -7847,6 +8515,74 @@ paths:
                 $ref: "#/components/schemas/ErrorData"
         "401":
           description: Invalid Authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+  /v1/metadata/routers/{bucket}/{path}:
+    get:
+      tags:
+      - Routers
+      summary: "/v1/metadata/routers/{bucket}/{path}"
+      operationId: getRouterMetadata
+      parameters:
+      - name: bucket
+        in: path
+        description: The target bucket.
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: "The parameter specifies path to the requested directory or application, for example: `folder1/folder2/` or `folder1/application_name/`. Note, it could be empty if you want to list the root folder."
+        required: true
+        schema:
+          type: string
+      - name: token
+        in: query
+        description: The token from the previous request to request next items.
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        description: Limit on the number of items in the response.
+        required: false
+        schema:
+          type: integer
+      - name: recursive
+        in: query
+        description: "If true, returns items recursively without nested folder metadata."
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetadataBase"
+        "400":
+          description: Bad request
           content:
             application/json:
               schema:
@@ -8087,6 +8823,85 @@ paths:
               required: false
               schema:
                 type: string
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+  /v1/metadata/skills/{bucket}/{path}/files/{filePath}:
+    get:
+      tags:
+      - Files
+      - Skills
+      summary: "/v1/metadata/skills/{bucket}/{path}/files/{filePath}"
+      operationId: getSkillFileMetadataV1
+      parameters:
+      - name: bucket
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Owning resource path before the first files segment
+        required: true
+        schema:
+          type: string
+      - name: filePath
+        in: path
+        description: Relative file path or folder ending in /
+        required: true
+        schema:
+          type: string
+      - name: token
+        in: query
+        description: Continuation token from the previous folder listing
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        description: "Page size, default 100, range 0..1000"
+        required: false
+        schema:
+          type: integer
+      - name: recursive
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: permissions
+        in: query
+        description: Include owning-resource permissions on every node
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          description: "File metadata with file ETag and owning resource reference, or a folder listing"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileMetadata"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
         "500":
           description: The server had an error while processing your request.
           content:
@@ -10580,6 +11395,8 @@ paths:
       - Prompts
       - Applications
       - Toolsets
+      - Skills
+      - Projects
       summary: /v1/ops/resource/copy
       description: |
         Copies the source resource to the destination.
@@ -10625,6 +11442,8 @@ paths:
                 $ref: "#/components/schemas/ErrorData"
         "409":
           description: The copy would put a skill or project on an org unit's folder
+        "413":
+          description: A complex file operation exceeds a configured file or total byte limit
         "500":
           description: The server had an error while processing your request.
           content:
@@ -10643,6 +11462,8 @@ paths:
       - Prompts
       - Applications
       - Toolsets
+      - Skills
+      - Projects
       summary: /v1/ops/resource/move
       operationId: moveResource
       requestBody:
@@ -10686,6 +11507,8 @@ paths:
                 $ref: "#/components/schemas/ErrorData"
         "409":
           description: "A move inside the shared space would change which org unit owns the resource (into, out of or between units), or put a skill or project on an org unit's folder"
+        "413":
+          description: A complex file operation exceeds a configured file or total byte limit
         "500":
           description: The server had an error while processing your request.
           content:
@@ -11790,6 +12613,424 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
       x-preview: true
+  /v1/packages/{bucket}/{path}:
+    get:
+      tags:
+      - Packages
+      summary: "/v1/packages/{bucket}/{path}"
+      operationId: getPackage
+      parameters:
+      - name: bucket
+        in: path
+        description: The target bucket.
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Package name
+        required: true
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        description: ETag precondition.
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Success
+          headers:
+            ETag:
+              description: Entity tag for the package
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: "#/components/schemas/PolicyPackage"
+                - $ref: "#/components/schemas/EntityMetadata"
+        "304":
+          description: Not Modified
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "405":
+          description: Method Not Allowed
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
+    put:
+      tags:
+      - Packages
+      summary: "/v1/packages/{bucket}/{path}"
+      operationId: savePackage
+      parameters:
+      - name: bucket
+        in: path
+        description: The target bucket.
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Package name
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: ETag precondition.
+        required: false
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        description: Conditional creation precondition.
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyPackage"
+        required: true
+      responses:
+        "200":
+          description: Success
+          headers:
+            ETag:
+              description: Entity tag for the saved package
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfigResourceControllerConfigWriteResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "405":
+          description: Method Not Allowed
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
+    delete:
+      tags:
+      - Packages
+      summary: "/v1/packages/{bucket}/{path}"
+      operationId: deletePackage
+      parameters:
+      - name: bucket
+        in: path
+        description: The target bucket.
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Package name
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: ETag precondition.
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Success
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "405":
+          description: Method Not Allowed
+        "409":
+          description: A policy names the package
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
+  /v1/plugins/{bucket}/{path}:
+    get:
+      tags:
+      - Plugins
+      summary: "/v1/plugins/{bucket}/{path}"
+      operationId: getPlugin
+      parameters:
+      - name: bucket
+        in: path
+        description: The target bucket.
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Plugin name
+        required: true
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        description: ETag precondition.
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Success
+          headers:
+            ETag:
+              description: Entity tag for the plugin
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: "#/components/schemas/Plugin"
+                - $ref: "#/components/schemas/EntityMetadata"
+        "304":
+          description: Not Modified
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "405":
+          description: Method Not Allowed
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
+    put:
+      tags:
+      - Plugins
+      summary: "/v1/plugins/{bucket}/{path}"
+      operationId: savePlugin
+      parameters:
+      - name: bucket
+        in: path
+        description: The target bucket.
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Plugin name
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: ETag precondition.
+        required: false
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        description: Conditional creation precondition.
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Plugin"
+        required: true
+      responses:
+        "200":
+          description: Success
+          headers:
+            ETag:
+              description: Entity tag for the saved plugin
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfigResourceControllerConfigWriteResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "405":
+          description: Method Not Allowed
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "422":
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
+    delete:
+      tags:
+      - Plugins
+      summary: "/v1/plugins/{bucket}/{path}"
+      operationId: deletePlugin
+      parameters:
+      - name: bucket
+        in: path
+        description: The target bucket.
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Plugin name
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: ETag precondition.
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Success
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "405":
+          description: Method Not Allowed
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
   /v1/policies/{bucket}/{path}:
     get:
       tags:
@@ -12182,6 +13423,269 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
       x-preview: true
+  /v1/projects/{bucket}/{path}/files/{filePath}:
+    get:
+      tags:
+      - Files
+      - Projects
+      summary: "/v1/projects/{bucket}/{path}/files/{filePath}"
+      operationId: downloadProjectFileV1
+      parameters:
+      - name: bucket
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Owning resource path before the first files segment
+        required: true
+        schema:
+          type: string
+      - name: filePath
+        in: path
+        description: Relative file path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: File ETag precondition
+        required: false
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        description: File ETag cache condition
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Success
+          headers:
+            ETag:
+              description: File ETag
+              required: false
+              schema:
+                type: string
+            X-Resource-ETag:
+              description: Owning resource aggregate ETag
+              required: false
+              schema:
+                type: string
+            Content-Type:
+              description: Stored file MIME type
+              required: false
+              schema:
+                type: string
+            Content-Length:
+              description: File size
+              required: false
+              schema:
+                type: integer
+                format: int64
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: Not Modified
+          headers:
+            ETag:
+              description: File ETag
+              required: false
+              schema:
+                type: string
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+    put:
+      tags:
+      - Files
+      - Projects
+      summary: "/v1/projects/{bucket}/{path}/files/{filePath}"
+      operationId: uploadProjectFileV1
+      parameters:
+      - name: bucket
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Existing owning resource path
+        required: true
+        schema:
+          type: string
+      - name: filePath
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: "File ETag precondition, not the resource ETag"
+        required: false
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        description: Use * to create only an absent file
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              required:
+              - file
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+        required: true
+      responses:
+        "200":
+          description: Success
+          headers:
+            ETag:
+              description: Written file ETag
+              required: false
+              schema:
+                type: string
+            X-Resource-ETag:
+              description: Committed owning resource ETag
+              required: false
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileMetadata"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Create the owning resource with its whole-resource v2 PUT API first
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "413":
+          description: Payload Too Large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+    delete:
+      tags:
+      - Files
+      - Projects
+      summary: "/v1/projects/{bucket}/{path}/files/{filePath}"
+      operationId: deleteProjectFileV1
+      parameters:
+      - name: bucket
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: filePath
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: File ETag precondition
+        required: false
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        description: File ETag precondition
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Empty success response
+          headers:
+            X-Resource-ETag:
+              description: Owning resource aggregate ETag after deletion
+              required: false
+              schema:
+                type: string
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
   /v1/prompts/{bucket}/{prompt_path}:
     get:
       tags:
@@ -12685,6 +14189,262 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
       x-preview: true
+  /v1/routers:
+    get:
+      tags:
+      - Deployment listing
+      summary: /v1/routers
+      operationId: getRouters
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListDataRouterData"
+  /v1/routers/{bucket}/{path}:
+    get:
+      tags:
+      - Routers
+      summary: "/v1/routers/{bucket}/{path}"
+      operationId: getPlatformRouter
+      parameters:
+      - name: bucket
+        in: path
+        description: The target bucket.
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Router name
+        required: true
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        description: ETag precondition.
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Success
+          headers:
+            ETag:
+              description: Entity tag for the router
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: "#/components/schemas/Router"
+                - $ref: "#/components/schemas/EntityMetadata"
+        "304":
+          description: Not Modified
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "405":
+          description: Method Not Allowed
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
+    put:
+      tags:
+      - Routers
+      summary: "/v1/routers/{bucket}/{path}"
+      operationId: savePlatformRouter
+      parameters:
+      - name: bucket
+        in: path
+        description: The target bucket.
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Router name
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: ETag precondition.
+        required: false
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        description: Conditional creation precondition.
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Router"
+        required: true
+      responses:
+        "200":
+          description: Success
+          headers:
+            ETag:
+              description: Entity tag for the saved router
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfigResourceControllerConfigWriteResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "405":
+          description: Method Not Allowed
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "422":
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
+    delete:
+      tags:
+      - Routers
+      summary: "/v1/routers/{bucket}/{path}"
+      operationId: deletePlatformRouter
+      parameters:
+      - name: bucket
+        in: path
+        description: The target bucket.
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Router name
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: ETag precondition.
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Success
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "405":
+          description: Method Not Allowed
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+      x-preview: true
+  /v1/routers/{router_name}:
+    get:
+      tags:
+      - Deployment listing
+      summary: "/v1/routers/{router_name}"
+      operationId: getRouter
+      parameters:
+      - name: router_name
+        in: path
+        description: Router name
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RouterData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
   /v1/routes/{bucket}/{path}:
     get:
       tags:
@@ -13414,6 +15174,269 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
       x-preview: true
+  /v1/skills/{bucket}/{path}/files/{filePath}:
+    get:
+      tags:
+      - Files
+      - Skills
+      summary: "/v1/skills/{bucket}/{path}/files/{filePath}"
+      operationId: downloadSkillFileV1
+      parameters:
+      - name: bucket
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Owning resource path before the first files segment
+        required: true
+        schema:
+          type: string
+      - name: filePath
+        in: path
+        description: Relative file path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: File ETag precondition
+        required: false
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        description: File ETag cache condition
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Success
+          headers:
+            ETag:
+              description: File ETag
+              required: false
+              schema:
+                type: string
+            X-Resource-ETag:
+              description: Owning resource aggregate ETag
+              required: false
+              schema:
+                type: string
+            Content-Type:
+              description: Stored file MIME type
+              required: false
+              schema:
+                type: string
+            Content-Length:
+              description: File size
+              required: false
+              schema:
+                type: integer
+                format: int64
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: Not Modified
+          headers:
+            ETag:
+              description: File ETag
+              required: false
+              schema:
+                type: string
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+    put:
+      tags:
+      - Files
+      - Skills
+      summary: "/v1/skills/{bucket}/{path}/files/{filePath}"
+      operationId: uploadSkillFileV1
+      parameters:
+      - name: bucket
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: Existing owning resource path
+        required: true
+        schema:
+          type: string
+      - name: filePath
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: "File ETag precondition, not the resource ETag"
+        required: false
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        description: Use * to create only an absent file
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              required:
+              - file
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+        required: true
+      responses:
+        "200":
+          description: Success
+          headers:
+            ETag:
+              description: Written file ETag
+              required: false
+              schema:
+                type: string
+            X-Resource-ETag:
+              description: Committed owning resource ETag
+              required: false
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileMetadata"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Create the owning resource with its whole-resource v2 PUT API first
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "413":
+          description: Payload Too Large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+    delete:
+      tags:
+      - Files
+      - Skills
+      summary: "/v1/skills/{bucket}/{path}/files/{filePath}"
+      operationId: deleteSkillFileV1
+      parameters:
+      - name: bucket
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: filePath
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        description: File ETag precondition
+        required: false
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        description: File ETag precondition
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Empty success response; entrypoint deletion remains subject to resource validation
+          headers:
+            X-Resource-ETag:
+              description: Owning resource aggregate ETag after deletion
+              required: false
+              schema:
+                type: string
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "412":
+          description: Precondition Failed - ETag mismatch
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
   /v1/toolset/{toolset_name}/allowed-tools:
     get:
       tags:
@@ -14454,6 +16477,104 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
       x-preview: true
+  /v1/user/budgets:
+    get:
+      tags:
+      - Limits
+      summary: /v1/user/budgets
+      operationId: getUserBudgets
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserBudgets"
+        "401":
+          description: Invalid Authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+  /v1/user/budgets/default:
+    get:
+      tags:
+      - Limits
+      summary: /v1/user/budgets/default
+      operationId: getUserDefaultBudget
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefaultBudget"
+        "401":
+          description: Invalid Authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+    put:
+      tags:
+      - Limits
+      summary: /v1/user/budgets/default
+      operationId: putUserDefaultBudget
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DefaultBudget"
+        required: true
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefaultBudget"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "401":
+          description: Invalid Authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
   /v1/user/info:
     get:
       summary: /v1/user/info
@@ -16330,11 +18451,15 @@ components:
       properties:
         consent:
           $ref: "#/components/schemas/Consent"
+        resourceConsent:
+          $ref: "#/components/schemas/ResourceConsentDecision"
     AdminApplicationManifest:
       type: object
       properties:
         kind:
           type: string
+          enum:
+          - Application
         name:
           type: string
         spec:
@@ -16380,15 +18505,39 @@ components:
       properties:
         kind:
           type: string
+          enum:
+          - CatalogSchema
         name:
           type: string
         spec:
           $ref: "#/components/schemas/CatalogSchema"
+    AdminConsentStatus:
+      type: object
+      properties:
+        consented:
+          description: "The approval is live: a record exists and matches the current declaration."
+          type: boolean
+        grantedAt:
+          description: "When it was approved, epoch milliseconds."
+          type: integer
+        grantedBy:
+          description: "Who approved: the administrator's user id, or the API key's project."
+          type: string
+        grantedResources:
+          description: "The approved resources, as declared at approval time."
+          type: array
+          items:
+            $ref: "#/components/schemas/ConsentResourceEntry"
+        stale:
+          description: A record exists but no longer matches the current declaration; absent when there is no record.
+          type: boolean
     AdminInterceptorManifest:
       type: object
       properties:
         kind:
           type: string
+          enum:
+          - Interceptor
         name:
           type: string
         spec:
@@ -16398,6 +18547,8 @@ components:
       properties:
         kind:
           type: string
+          enum:
+          - Key
         name:
           type: string
         spec:
@@ -16421,18 +18572,24 @@ components:
           Application: "#/components/schemas/AdminApplicationManifest"
           Policy: "#/components/schemas/AdminPolicyManifest"
           PolicyAssignment: "#/components/schemas/AdminPolicyAssignmentManifest"
+          Plugin: "#/components/schemas/AdminPluginManifest"
+          Router: "#/components/schemas/AdminRouterManifest"
+          Package: "#/components/schemas/AdminPackageManifest"
       oneOf:
       - $ref: "#/components/schemas/AdminSettingsManifest"
       - $ref: "#/components/schemas/AdminSchemaManifest"
       - $ref: "#/components/schemas/AdminCatalogSchemaManifest"
       - $ref: "#/components/schemas/AdminInterceptorManifest"
+      - $ref: "#/components/schemas/AdminRouterManifest"
       - $ref: "#/components/schemas/AdminTranslatorManifest"
+      - $ref: "#/components/schemas/AdminPluginManifest"
       - $ref: "#/components/schemas/AdminRoleManifest"
       - $ref: "#/components/schemas/AdminKeyManifest"
       - $ref: "#/components/schemas/AdminRouteManifest"
       - $ref: "#/components/schemas/AdminModelManifest"
       - $ref: "#/components/schemas/AdminToolSetManifest"
       - $ref: "#/components/schemas/AdminApplicationManifest"
+      - $ref: "#/components/schemas/AdminPackageManifest"
       - $ref: "#/components/schemas/AdminPolicyManifest"
       - $ref: "#/components/schemas/AdminPolicyAssignmentManifest"
     AdminModelManifest:
@@ -16440,15 +18597,41 @@ components:
       properties:
         kind:
           type: string
+          enum:
+          - Model
         name:
           type: string
         spec:
           $ref: "#/components/schemas/Model"
+    AdminPackageManifest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - Package
+        name:
+          type: string
+        spec:
+          $ref: "#/components/schemas/PolicyPackage"
+    AdminPluginManifest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - Plugin
+        name:
+          type: string
+        spec:
+          $ref: "#/components/schemas/Plugin"
     AdminPolicyAssignmentManifest:
       type: object
       properties:
         kind:
           type: string
+          enum:
+          - PolicyAssignment
         name:
           type: string
         spec:
@@ -16458,6 +18641,8 @@ components:
       properties:
         kind:
           type: string
+          enum:
+          - Policy
         name:
           type: string
         spec:
@@ -16467,6 +18652,8 @@ components:
       properties:
         kind:
           type: string
+          enum:
+          - Role
         name:
           type: string
         spec:
@@ -16476,15 +18663,30 @@ components:
       properties:
         kind:
           type: string
+          enum:
+          - Route
         name:
           type: string
         spec:
           $ref: "#/components/schemas/Route"
+    AdminRouterManifest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - Router
+        name:
+          type: string
+        spec:
+          $ref: "#/components/schemas/Router"
     AdminSchemaManifest:
       type: object
       properties:
         kind:
           type: string
+          enum:
+          - Schema
         name:
           type: string
         spec:
@@ -16494,6 +18696,8 @@ components:
       properties:
         kind:
           type: string
+          enum:
+          - Settings
         name:
           type: string
         spec:
@@ -16503,6 +18707,8 @@ components:
       properties:
         kind:
           type: string
+          enum:
+          - ToolSet
         name:
           type: string
         spec:
@@ -16512,6 +18718,8 @@ components:
       properties:
         kind:
           type: string
+          enum:
+          - Translator
         name:
           type: string
         spec:
@@ -16603,12 +18811,15 @@ components:
           type: array
           items:
             type: string
+        analyticsSecured:
+          type: boolean
     AliasPresentation:
       type: string
       enum:
       - model
       - application
       - toolset
+      - router
     AliasTarget:
       type: object
       properties:
@@ -16625,6 +18836,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/McpTool"
+    AnalyticsConfig:
+      type: object
+      properties:
+        securedSubject:
+          type: array
+          items:
+            $ref: "#/components/schemas/Rule"
     AnthropicErrorData:
       type: object
       properties:
@@ -16800,6 +19018,13 @@ components:
           $ref: "#/components/schemas/MapStringString"
         baseUrl:
           type: string
+        resource_dependencies:
+          description: Declared resource dependencies for this application. Present only when the application declares dependencies; omitted otherwise.
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourceDependency"
+        analyticsSecured:
+          type: boolean
     ApplicationData:
       type: object
       properties:
@@ -16852,6 +19077,8 @@ components:
           type: string
         object:
           type: string
+          enum:
+          - application
         owner:
           type: string
         reference:
@@ -16980,6 +19207,16 @@ components:
           type: string
         object:
           $ref: "#/components/schemas/PolicyObjectSet"
+        per:
+          type: array
+          items:
+            type: string
+        slice:
+          type: string
+        packages:
+          type: array
+          items:
+            type: string
     CacheBreakpoint:
       type: object
       properties:
@@ -17004,6 +19241,10 @@ components:
           type: array
           items:
             type: string
+        moderation:
+          type: boolean
+        transcription:
+          type: boolean
     CatalogSchema:
       required:
       - $id
@@ -18001,10 +20242,12 @@ components:
           type: string
         name:
           type: string
+          nullable: true
         nodeType:
           $ref: "#/components/schemas/NodeType"
         parentPath:
           type: string
+          nullable: true
         permissions:
           type: array
           items:
@@ -18070,8 +20313,14 @@ components:
           $ref: "#/components/schemas/MapStringOrgUnitRole"
         spendingLimits:
           $ref: "#/components/schemas/SpendingLimits"
+        plugins:
+          $ref: "#/components/schemas/MapStringPlugin"
         aliases:
           $ref: "#/components/schemas/MapStringAlias"
+        routers:
+          $ref: "#/components/schemas/MapStringRouter"
+        analytics:
+          $ref: "#/components/schemas/AnalyticsConfig"
     ConfigFileMigrateRequest:
       type: object
       properties:
@@ -18123,11 +20372,27 @@ components:
       properties:
         deployments:
           $ref: "#/components/schemas/MapStringConsentDeployment"
+        resources:
+          description: One entry per resource dependency the application declares; absent for an application that declares none.
+          type: array
+          items:
+            $ref: "#/components/schemas/ConsentResourceEntry"
     ConsentDeployment:
       type: object
       properties:
         consentRequired:
           type: boolean
+    ConsentResourceEntry:
+      type: object
+      properties:
+        access:
+          description: The approved access rights.
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourceAccessType"
+        url:
+          description: "The target as declared; placeholders such as `{current-user}` are not resolved."
+          type: string
     Conversation:
       type: object
       properties:
@@ -18367,6 +20632,11 @@ components:
       - GLOBAL
       - APPLICATION
       - USER
+    DefaultBudget:
+      type: object
+      properties:
+        budget:
+          type: string
     DeleteNotificationRequest:
       type: object
       properties:
@@ -18395,10 +20665,12 @@ components:
           model: "#/components/schemas/ModelData"
           application: "#/components/schemas/ApplicationData"
           toolset: "#/components/schemas/ToolSetData"
+          router: "#/components/schemas/RouterData"
       oneOf:
       - $ref: "#/components/schemas/ModelData"
       - $ref: "#/components/schemas/ApplicationData"
       - $ref: "#/components/schemas/ToolSetData"
+      - $ref: "#/components/schemas/RouterData"
     DeploymentInterface:
       type: object
       properties:
@@ -18767,10 +21039,12 @@ components:
           type: string
         name:
           type: string
+          nullable: true
         nodeType:
           $ref: "#/components/schemas/NodeType"
         parentPath:
           type: string
+          nullable: true
         permissions:
           type: array
           items:
@@ -18787,6 +21061,15 @@ components:
             $ref: "#/components/schemas/ShareMetadata"
         updatedAt:
           type: integer
+        url:
+          type: string
+        resource:
+          $ref: "#/components/schemas/FileMetadataResourceReference"
+    FileMetadataResourceReference:
+      type: object
+      properties:
+        etag:
+          type: string
         url:
           type: string
     FunctionMapping:
@@ -18846,6 +21129,16 @@ components:
           $ref: "#/components/schemas/RateLimitSchedule"
         spendingLimits:
           $ref: "#/components/schemas/SpendingLimits"
+        analytics:
+          $ref: "#/components/schemas/AnalyticsConfig"
+    GrantAdminConsentRequest:
+      type: object
+      properties:
+        resources:
+          description: "The resources the administrator reviewed, as declared (the entries the application's `resource_dependencies` yield). Must equal the current declaration."
+          type: array
+          items:
+            $ref: "#/components/schemas/ConsentResourceEntry"
     HealthResponse:
       type: object
       properties:
@@ -18927,6 +21220,8 @@ components:
           $ref: "#/components/schemas/MapStringString"
         baseUrl:
           type: string
+        analyticsSecured:
+          type: boolean
     InterfaceConfigData:
       type: object
       properties:
@@ -19033,6 +21328,18 @@ components:
             type: string
         secured:
           type: boolean
+        budget:
+          $ref: "#/components/schemas/KeyBudget"
+        id:
+          type: string
+          writeOnly: true
+    KeyBudget:
+      type: object
+      properties:
+        costObject:
+          type: string
+        policy:
+          type: string
     Limit:
       type: object
       properties:
@@ -19102,6 +21409,15 @@ components:
             $ref: "#/components/schemas/ModelData"
         object:
           type: string
+    ListDataRouterData:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/RouterData"
+        object:
+          type: string
     ListDataToolSetData:
       type: object
       properties:
@@ -19133,6 +21449,10 @@ components:
       enum:
       - ME
       - OTHERS
+    ListPluginProviderItem:
+      type: array
+      items:
+        $ref: "#/components/schemas/PluginProviderItem"
     ListPublication:
       type: array
       items:
@@ -19158,12 +21478,6 @@ components:
         with:
           type: string
     LocalizedValue:
-      type: object
-      properties:
-        localeMap:
-          $ref: "#/components/schemas/MapStringString"
-        plainValue:
-          type: string
       oneOf:
       - type: string
       - $ref: "#/components/schemas/MapStringString"
@@ -19224,6 +21538,10 @@ components:
       type: object
       additionalProperties:
         $ref: "#/components/schemas/OrgUnitRole"
+    MapStringPlugin:
+      type: object
+      additionalProperties:
+        $ref: "#/components/schemas/Plugin"
     MapStringRole:
       type: object
       additionalProperties:
@@ -19232,6 +21550,10 @@ components:
       type: object
       additionalProperties:
         $ref: "#/components/schemas/Route"
+    MapStringRouter:
+      type: object
+      additionalProperties:
+        $ref: "#/components/schemas/Router"
     MapStringSet:
       type: object
       additionalProperties:
@@ -19394,6 +21716,8 @@ components:
           $ref: "#/components/schemas/MapStringString"
         baseUrl:
           type: string
+        analyticsSecured:
+          type: boolean
     ModelData:
       type: object
       properties:
@@ -19447,6 +21771,8 @@ components:
           type: string
         object:
           type: string
+          enum:
+          - model
         owner:
           type: string
         pricing:
@@ -19482,6 +21808,8 @@ components:
       - CHAT
       - COMPLETION
       - EMBEDDING
+      - MODERATION
+      - TRANSCRIPTION
     MoveResourcesRequest:
       type: object
       properties:
@@ -19520,6 +21848,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Notification"
+    ObjectNode:
+      type: object
     OboCredentialsRequest:
       type: object
       properties:
@@ -19646,7 +21976,8 @@ components:
       description: Whether to enable parallel `function` calling during the `tool` use.
       default: true
     Pattern:
-      type: object
+      type: string
+      format: regex
     PerRequestReceiver:
       type: object
       properties:
@@ -19663,6 +21994,30 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PerRequestReceiver"
+    Plugin:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/ObjectNode"
+        pluginId:
+          type: string
+    PluginProviderItem:
+      type: object
+      properties:
+        description:
+          type: string
+        directory:
+          type: string
+        id:
+          type: string
+        settingsSchema:
+          $ref: "#/components/schemas/ObjectNode"
+        targets:
+          type: array
+          items:
+            type: string
+        version:
+          type: string
     Policy:
       type: object
       properties:
@@ -19726,16 +22081,32 @@ components:
             $ref: "#/components/schemas/PolicySubjectRule"
         ticket:
           type: string
+        attachedTo:
+          type: string
+        displayName:
+          type: string
     PolicyKind:
       type: string
       enum:
       - budget
+      - cap
     PolicyObjectSet:
       type: object
       oneOf:
       - type: string
       - type: array
         items:
+          type: string
+    PolicyPackage:
+      type: object
+      properties:
+        deployments:
+          type: array
+          items:
+            type: string
+        description:
+          type: string
+        name:
           type: string
     PolicyQuantity:
       type: string
@@ -19766,35 +22137,55 @@ components:
       type: object
       properties:
         completion:
-          $ref: "#/components/schemas/PricingRate"
+          oneOf:
+          - type: string
+          - $ref: "#/components/schemas/PricingRate"
         prompt:
-          $ref: "#/components/schemas/PricingRate"
+          oneOf:
+          - type: string
+          - $ref: "#/components/schemas/PricingRate"
         unit:
           type: string
         cacheRead:
-          $ref: "#/components/schemas/PricingRate"
+          oneOf:
+          - type: string
+          - $ref: "#/components/schemas/PricingRate"
         cacheWrite:
-          $ref: "#/components/schemas/PricingRate"
+          oneOf:
+          - type: string
+          - $ref: "#/components/schemas/PricingRate"
     PricingData:
       type: object
       properties:
         completion:
-          $ref: "#/components/schemas/PricingRate"
+          oneOf:
+          - type: string
+          - $ref: "#/components/schemas/PricingRate"
         prompt:
-          $ref: "#/components/schemas/PricingRate"
+          oneOf:
+          - type: string
+          - $ref: "#/components/schemas/PricingRate"
         unit:
           type: string
         cache_read:
-          $ref: "#/components/schemas/PricingRate"
+          oneOf:
+          - type: string
+          - $ref: "#/components/schemas/PricingRate"
         cache_write:
-          $ref: "#/components/schemas/PricingRate"
+          oneOf:
+          - type: string
+          - $ref: "#/components/schemas/PricingRate"
     PricingRate:
       type: object
       properties:
         ifFalse:
-          $ref: "#/components/schemas/PricingRate"
+          oneOf:
+          - type: string
+          - $ref: "#/components/schemas/PricingRate"
         ifTrue:
-          $ref: "#/components/schemas/PricingRate"
+          oneOf:
+          - type: string
+          - $ref: "#/components/schemas/PricingRate"
         rate:
           type: string
         test:
@@ -20023,6 +22414,102 @@ components:
       - SIGNED_IN
       - SIGNED_OUT
       - FAILED
+    ResourceConsentDecision:
+      description: The resource entries a user consents to; a later decision sets the rights of the URLs it names.
+      type: object
+      properties:
+        entries:
+          description: "Each entry's `url` as the application declares it, or `*` for the star, with the rights consented."
+          type: array
+          items:
+            $ref: "#/components/schemas/ConsentResourceEntry"
+    ResourceConsentList:
+      description: The caller's resource consents.
+      type: object
+      properties:
+        resourceConsents:
+          description: One per application consented to.
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourceConsentListItem"
+    ResourceConsentListItem:
+      type: object
+      properties:
+        application:
+          description: "The application's name, as `DELETE /v1/consent/{deployment_id}` takes it."
+          type: string
+        entries:
+          description: The consented entries.
+          type: array
+          items:
+            $ref: "#/components/schemas/ConsentResourceEntry"
+        stale:
+          description: "The record covers no call: its application is gone or re-created."
+          type: boolean
+    ResourceConsentStatus:
+      description: What covers the application's resource entries for the caller.
+      type: object
+      properties:
+        adminConsented:
+          description: The administrator's approval of the application's current list holds.
+          type: boolean
+        entries:
+          description: "One per declared request entry, and one for a consented star the list does not declare."
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourceConsentStatusEntry"
+    ResourceConsentStatusEntry:
+      type: object
+      properties:
+        access:
+          description: "The rights declared; for a star the list does not declare, the rights consented."
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourceAccessType"
+        consented:
+          description: The rights the caller consented to.
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourceAccessType"
+        covered:
+          description: The rights the application gets for the caller.
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourceAccessType"
+        url:
+          description: "As declared, or `*`."
+          type: string
+    ResourceDependency:
+      description: |
+        A declared resource dependency — a request, not a grant. The record carries no access of its own; at request start Core verifies the initiator's reach and the required admin consent, and only then bakes the grant into the per-request key the app holds.
+      type: object
+      properties:
+        access:
+          description: "The access types this dependency requests: READ and/or WRITE."
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourceAccessType"
+        kind:
+          description: Descriptor kind; must be "dial.resourceLink".
+          type: string
+        link_id:
+          description: Unique identity of this record within the application's declaration.
+          type: string
+        required:
+          description: |
+            When true, an unresolvable or unconsented dependency fails the call with 403. When false (default), the dependency degrades silently.
+          type: boolean
+        target:
+          $ref: "#/components/schemas/ResourceDependencyTarget"
+        delegate:
+          type: boolean
+    ResourceDependencyTarget:
+      type: object
+      properties:
+        url:
+          description: |
+            A DIAL resource URL in one of two forms: `<type>/<bucket>/<path>`, a concrete bucket (e.g. "files/public/policies/"), or `<type>/{current-user}/<path>`, the calling user's own bucket (e.g. "skills/{current-user}/"). Checked when the application is written through the API; an application from a config file is not checked on load, and an entry that does not follow the grammar never resolves.
+          type: string
     ResourceEvent:
       type: object
       properties:
@@ -20053,14 +22540,19 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MetadataBase"
+          nullable: true
         name:
           type: string
+          nullable: true
         nextToken:
           type: string
         nodeType:
-          $ref: "#/components/schemas/NodeType"
+          type: string
+          enum:
+          - FOLDER
         parentPath:
           type: string
+          nullable: true
         permissions:
           type: array
           items:
@@ -20090,10 +22582,14 @@ components:
           type: string
         name:
           type: string
+          nullable: true
         nodeType:
-          $ref: "#/components/schemas/NodeType"
+          type: string
+          enum:
+          - ITEM
         parentPath:
           type: string
+          nullable: true
         permissions:
           type: array
           items:
@@ -20214,6 +22710,9 @@ components:
       - APPLICATION
       - CODE_INTERPRETER_SESSION
       - USER_CONSENT
+      - ADMIN_CONSENT
+      - USER_RESOURCE_CONSENT
+      - USER_BUDGET_DEFAULT
       - TOOL_SET
       - CREDENTIALS
       - EXTERNAL_SERVICE
@@ -20223,11 +22722,14 @@ components:
       - APP_TYPE_SCHEMA
       - CATALOG_SCHEMA
       - INTERCEPTOR
+      - ROUTER
       - TRANSLATOR
+      - PLUGIN
       - ROLE
       - PROJECT_KEY
       - POLICY
       - POLICY_ASSIGNMENT
+      - PACKAGE
       - ROUTE
       - GLOBAL_SETTINGS
       - RESPONSE_MAPPING
@@ -20294,6 +22796,8 @@ components:
           type: boolean
         consent:
           $ref: "#/components/schemas/Consent"
+        resourceConsentStatus:
+          $ref: "#/components/schemas/ResourceConsentStatus"
     RevokeResourcesRequest:
       type: object
       properties:
@@ -20385,6 +22889,175 @@ components:
           type: string
         status:
           type: integer
+    Router:
+      type: object
+      properties:
+        author:
+          type: string
+        baseUrl:
+          type: string
+        catalogProperties:
+          $ref: "#/components/schemas/MapStringObject"
+        catalogSchemaId:
+          type: string
+          format: uri
+        createdAt:
+          type: integer
+        defaultHeaders:
+          $ref: "#/components/schemas/MapStringString"
+        defaults:
+          $ref: "#/components/schemas/MapStringObject"
+        dependencies:
+          type: array
+          items:
+            type: string
+        description:
+          $ref: "#/components/schemas/LocalizedValue"
+        descriptionKeywords:
+          type: array
+          items:
+            type: string
+        displayName:
+          $ref: "#/components/schemas/LocalizedValue"
+        displayVersion:
+          type: string
+        endpoint:
+          type: string
+        features:
+          $ref: "#/components/schemas/Features"
+        forwardAuthToken:
+          type: boolean
+        iconUrl:
+          type: string
+        inputAttachmentTypes:
+          type: array
+          items:
+            type: string
+        interceptors:
+          type: array
+          items:
+            type: string
+        interfaces:
+          $ref: "#/components/schemas/MapStringDeploymentInterface"
+        intro:
+          $ref: "#/components/schemas/LocalizedValue"
+        maxInputAttachments:
+          type: integer
+        maxRetryAttempts:
+          type: integer
+        name:
+          type: string
+        overrideName:
+          type: string
+        reference:
+          type: string
+        responsesDefaults:
+          $ref: "#/components/schemas/MapStringObject"
+        responsesEndpoint:
+          type: string
+        updatedAt:
+          type: integer
+        userRoles:
+          type: array
+          items:
+            type: string
+        applicationProperties:
+          $ref: "#/components/schemas/MapStringObject"
+        applicationTypeSchemaId:
+          type: string
+          format: uri
+        decision:
+          $ref: "#/components/schemas/RouterDecision"
+        mode:
+          $ref: "#/components/schemas/RouterMode"
+        editorUrl:
+          type: string
+        resourceDependencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourceDependency"
+        analyticsSecured:
+          type: boolean
+    RouterData:
+      type: object
+      properties:
+        application:
+          type: string
+        catalog_properties:
+          $ref: "#/components/schemas/MapStringObject"
+        catalog_schema_id:
+          type: string
+          format: uri
+        created_at:
+          type: integer
+        defaults:
+          $ref: "#/components/schemas/MapStringObject"
+        description:
+          $ref: "#/components/schemas/LocalizedValue"
+        description_keywords:
+          type: array
+          items:
+            type: string
+        display_name:
+          $ref: "#/components/schemas/LocalizedValue"
+        display_version:
+          type: string
+        features:
+          $ref: "#/components/schemas/FeaturesData"
+        icon_url:
+          type: string
+        id:
+          type: string
+        input_attachment_types:
+          type: array
+          items:
+            type: string
+        interface_configs:
+          $ref: "#/components/schemas/MapStringInterfaceConfigData"
+        interfaces:
+          type: array
+          items:
+            type: string
+        intro:
+          $ref: "#/components/schemas/LocalizedValue"
+        max_input_attachments:
+          type: integer
+        max_retry_attempts:
+          type: integer
+        model:
+          type: string
+        object:
+          type: string
+          enum:
+          - router
+        owner:
+          type: string
+        reference:
+          type: string
+        responses_defaults:
+          $ref: "#/components/schemas/MapStringObject"
+        scale_settings:
+          $ref: "#/components/schemas/ScaleSettingsData"
+        status:
+          type: string
+        toolset:
+          type: string
+        updated_at:
+          type: integer
+    RouterDecision:
+      type: object
+      properties:
+        body:
+          type: boolean
+        maxDecisions:
+          type: integer
+        timeoutMs:
+          type: integer
+    RouterMode:
+      type: string
+      enum:
+      - proxy
+      - decision
     RpcRequest:
       type: object
       properties:
@@ -20508,6 +23181,10 @@ components:
           type: string
         mode:
           $ref: "#/components/schemas/SpendingLimitMode"
+        autoBudgetSelection:
+          type: boolean
+        budgetMandatory:
+          type: boolean
     SubjectAny-1:
       type: object
     SubjectAny-2:
@@ -20755,6 +23432,8 @@ components:
           $ref: "#/components/schemas/MapStringString"
         baseUrl:
           type: string
+        analyticsSecured:
+          type: boolean
     ToolSetData:
       type: object
       properties:
@@ -20802,6 +23481,8 @@ components:
           type: string
         object:
           type: string
+          enum:
+          - toolset
         owner:
           type: string
         reference:
@@ -20862,15 +23543,12 @@ components:
           $ref: "#/components/schemas/InterfaceType"
         out:
           $ref: "#/components/schemas/InterfaceType"
+      required:
+      - out
     TranslatorRef:
-      type: object
-      properties:
-        definition:
-          $ref: "#/components/schemas/Translator"
-        name:
-          type: string
-        inline:
-          $ref: "#/components/schemas/Translator"
+      oneOf:
+      - type: string
+      - $ref: "#/components/schemas/Translator"
     TruncatePromptError:
       required:
       - error
@@ -20978,6 +23656,85 @@ components:
         secretExtraData:
           type: string
           writeOnly: true
+    UserBudgets:
+      type: object
+      properties:
+        autoBudgetSelection:
+          type: boolean
+        budgetMandatory:
+          type: boolean
+        budgets:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserBudgetsBudget"
+        defaultBudget:
+          type: string
+    UserBudgetsBudget:
+      type: object
+      properties:
+        budget:
+          type: string
+        caps:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserBudgetsCap"
+        costObject:
+          type: string
+        default:
+          type: boolean
+        displayName:
+          type: string
+        packages:
+          type: array
+          items:
+            type: string
+        per:
+          type: array
+          items:
+            type: string
+        slices:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserBudgetsSlice"
+        windows:
+          $ref: "#/components/schemas/UserBudgetsWindows"
+    UserBudgetsCap:
+      type: object
+      properties:
+        attached:
+          type: boolean
+        cap:
+          type: string
+        displayName:
+          type: string
+        packages:
+          type: array
+          items:
+            type: string
+        per:
+          type: array
+          items:
+            type: string
+        slices:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserBudgetsSlice"
+        windows:
+          $ref: "#/components/schemas/UserBudgetsWindows"
+    UserBudgetsSlice:
+      type: object
+      properties:
+        slice:
+          type: string
+        windows:
+          $ref: "#/components/schemas/UserBudgetsWindows"
+    UserBudgetsWindows:
+      type: object
+      properties:
+        day:
+          $ref: "#/components/schemas/CostItemLimitStats"
+        month:
+          $ref: "#/components/schemas/CostItemLimitStats"
     UserInfoResponse:
       type: object
       properties:
@@ -20988,21 +23745,27 @@ components:
             type: string
         project:
           type: string
-          description: Present only if authenticated via an API Key. Represents the target project scope.
+          description: The caller's project. For API key authentication it is the key's project. For user-based session authentication it is present only when the identity provider's configured projectPath resolves a string claim.
         userId:
           type: string
           description: The user id as DIAL resolves it from the identity provider configuration (not necessarily the token's sub claim). Present only for user-based session authentication. Use this value as owner_user_id when retrieving credentials on behalf of the user.
         userClaims:
           type: object
-          additionalProperties:
-            type: array
-            description: Array representation of a specific claim value (normalized for backward compatibility)
-            items:
-              type: string
+          additionalProperties: true
           description: Normalized token claims. Present only for user-based session authentication.
         userDisplayName:
           type: string
           description: Human-readable caller name. For user-based session authentication it is resolved from the identity provider's configured userDisplayName claim path; for API key authentication it is the key's project name. Absent when not configured.
+        costObject:
+          type: string
+          description: The cost object the caller's calls are charged to.
+        costObjectSource:
+          type: string
+          description: "Where costObject came from - claim is the token's claim at the identity provider's costObjectPath, key is the API key's project, default is spendingLimits.defaultCostObject."
+          enum:
+          - claim
+          - key
+          - default
     UserLimitStats:
       type: object
       properties:

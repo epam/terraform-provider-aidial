@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/epam/terraform-provider-aidial/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	dsschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -197,6 +198,7 @@ func applicationNestedResourceAttributes() map[string]schema.Attribute {
 	}
 
 	return map[string]schema.Attribute{
+		"resource_dependencies": resourceDependenciesAttribute(),
 		"mcp": schema.SingleNestedAttribute{
 			Optional:    true,
 			Description: "MCP settings of the application. Removing it removes MCP from the application.",
@@ -315,6 +317,20 @@ func applicationNestedDataSourceAttributes() map[string]dsschema.Attribute {
 		return dsschema.SetAttribute{Computed: true, ElementType: types.StringType, Description: description}
 	}
 	return map[string]dsschema.Attribute{
+		"resource_dependencies": dsschema.ListNestedAttribute{
+			Computed:    true,
+			Description: "Resources the application asks DIAL Core to grant it when a request starts.",
+			NestedObject: dsschema.NestedAttributeObject{
+				Attributes: map[string]dsschema.Attribute{
+					"link_id":    str("Identity of the entry within the application's declaration."),
+					"kind":       str("Descriptor kind."),
+					"access":     strSet("Access the dependency requests: `READ` and/or `WRITE`."),
+					"required":   dsschema.BoolAttribute{Computed: true, Description: "Whether an unresolvable or unconsented dependency fails the call."},
+					"delegate":   dsschema.BoolAttribute{Computed: true, Description: "Whether the dependency is delegated."},
+					"target_url": str("DIAL resource URL of the dependency."),
+				},
+			},
+		},
 		"mcp": dsschema.SingleNestedAttribute{
 			Computed:    true,
 			Description: "MCP settings of the application.",
@@ -400,6 +416,154 @@ func applicationNestedDataSourceAttributes() map[string]dsschema.Attribute {
 			},
 		},
 	}
+}
+
+// ---- resource_dependencies mapping ----
+
+var resourceAccessTypes = []string{"READ", "WRITE"}
+
+// resourceLinkKind is the only kind DIAL Core accepts for a dependency.
+const resourceLinkKind = "dial.resourceLink"
+
+var appResourceDependencyAttrTypes = map[string]attr.Type{
+	"link_id":    types.StringType,
+	"kind":       types.StringType,
+	"access":     types.SetType{ElemType: types.StringType},
+	"required":   types.BoolType,
+	"delegate":   types.BoolType,
+	"target_url": types.StringType,
+}
+
+type appResourceDependencyModel struct {
+	LinkID    types.String `tfsdk:"link_id"`
+	Kind      types.String `tfsdk:"kind"`
+	Access    types.Set    `tfsdk:"access"`
+	Required  types.Bool   `tfsdk:"required"`
+	Delegate  types.Bool   `tfsdk:"delegate"`
+	TargetURL types.String `tfsdk:"target_url"`
+}
+
+func resourceDependenciesAttribute() schema.ListNestedAttribute {
+	return schema.ListNestedAttribute{
+		Optional:    true,
+		Description: "Resources the application asks DIAL Core to grant it when a request starts (DIAL Core 0.51.0). A dependency is a request, not a grant: Core checks the initiator's reach and the required consent per request.",
+		NestedObject: schema.NestedAttributeObject{
+			Attributes: map[string]schema.Attribute{
+				"link_id": schema.StringAttribute{Required: true, Validators: []validator.String{stringvalidator.LengthAtLeast(1)}, Description: "Identity of this entry within the application's declaration. It must be unique."},
+				"kind": schema.StringAttribute{
+					Optional:      true,
+					Computed:      true,
+					Validators:    []validator.String{stringvalidator.OneOf(resourceLinkKind)},
+					PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+					Description:   "Descriptor kind. Must be `" + resourceLinkKind + "`, which is also the default.",
+				},
+				"access": schema.SetAttribute{
+					Required:    true,
+					ElementType: types.StringType,
+					Validators:  []validator.Set{setvalidator.SizeAtLeast(1), setvalidator.ValueStringsAre(stringvalidator.OneOf(resourceAccessTypes...))},
+					Description: "Access the dependency requests: `READ` and/or `WRITE`.",
+				},
+				"required": schema.BoolAttribute{
+					Optional:      true,
+					Computed:      true,
+					PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+					Description:   "When true, an unresolvable or unconsented dependency fails the call with 403. When false, which is the default, the dependency degrades silently. DIAL Core rejects `true` together with `delegate`.",
+				},
+				"delegate": schema.BoolAttribute{
+					Optional:      true,
+					Computed:      true,
+					PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+					Description:   "Whether the dependency is delegated. Defaults to false. DIAL Core accepts a delegated dependency only with `READ` access, not required, and an `applications/...` target.",
+				},
+				"target_url": schema.StringAttribute{
+					Required:    true,
+					Validators:  []validator.String{stringvalidator.LengthAtLeast(1)},
+					Description: "DIAL resource URL: `<type>/<bucket>/<path>` for a concrete bucket, or `<type>/{current-user}/<path>` for the calling user's own bucket.",
+				},
+			},
+		},
+	}
+}
+
+func resourceDependenciesFromList(ctx context.Context, value types.List) ([]client.ApplicationResourceDependency, error) {
+	if value.IsNull() || value.IsUnknown() {
+		return nil, nil
+	}
+	var models []appResourceDependencyModel
+	if diags := value.ElementsAs(ctx, &models, false); diags.HasError() {
+		return nil, fmt.Errorf("invalid resource_dependencies: %s", diags.Errors()[0].Summary())
+	}
+	result := make([]client.ApplicationResourceDependency, 0, len(models))
+	for _, model := range models {
+		access, err := stringSliceFromSet(ctx, "resource_dependencies.access", model.Access)
+		if err != nil {
+			return nil, err
+		}
+		kind := stringPointer(model.Kind)
+		if kind == nil {
+			defaultKind := resourceLinkKind
+			kind = &defaultKind
+		}
+		result = append(result, client.ApplicationResourceDependency{
+			LinkID:   stringPointer(model.LinkID),
+			Kind:     kind,
+			Access:   access,
+			Required: boolPointer(model.Required),
+			Delegate: boolPointer(model.Delegate),
+			Target:   &client.ResourceDependencyTarget{URL: stringPointer(model.TargetURL)},
+		})
+	}
+	return result, nil
+}
+
+// omittedFalse reads a bool DIAL Core 0.51.0 leaves out when it is false.
+func omittedFalse(value *bool) types.Bool {
+	if value == nil {
+		return types.BoolValue(false)
+	}
+	return types.BoolValue(*value)
+}
+
+// resourceDependenciesToList maps the API list to state. Core omits the key
+// when there are no dependencies, so an empty API list is null, except when
+// prior is a configured empty list.
+func resourceDependenciesToList(ctx context.Context, prior types.List, api []client.ApplicationResourceDependency) (types.List, error) {
+	elemType := types.ObjectType{AttrTypes: appResourceDependencyAttrTypes}
+	null := types.ListNull(elemType)
+	if len(api) == 0 {
+		if !prior.IsNull() && !prior.IsUnknown() && len(prior.Elements()) == 0 {
+			return prior, nil
+		}
+		return null, nil
+	}
+	elements := make([]attr.Value, 0, len(api))
+	for _, dependency := range api {
+		access, err := setOrNull(ctx, "resource_dependencies.access", dependency.Access)
+		if err != nil {
+			return null, err
+		}
+		targetURL := types.StringNull()
+		if dependency.Target != nil {
+			targetURL = stringValue(dependency.Target.URL)
+		}
+		obj, diags := types.ObjectValue(appResourceDependencyAttrTypes, map[string]attr.Value{
+			"link_id":    stringValue(dependency.LinkID),
+			"kind":       stringValue(dependency.Kind),
+			"access":     access,
+			"required":   omittedFalse(dependency.Required),
+			"delegate":   omittedFalse(dependency.Delegate),
+			"target_url": targetURL,
+		})
+		if diags.HasError() {
+			return null, fmt.Errorf("failed to build resource_dependencies: %s", diags.Errors()[0].Summary())
+		}
+		elements = append(elements, obj)
+	}
+	list, diags := types.ListValue(elemType, elements)
+	if diags.HasError() {
+		return null, fmt.Errorf("failed to set resource_dependencies: %s", diags.Errors()[0].Summary())
+	}
+	return list, nil
 }
 
 // ---- mcp mapping ----

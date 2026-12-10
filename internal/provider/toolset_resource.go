@@ -72,6 +72,7 @@ type toolsetBody struct {
 	Transport         types.String `tfsdk:"transport"`
 
 	ForwardAuthToken     types.Bool  `tfsdk:"forward_auth_token"`
+	AnalyticsSecured     types.Bool  `tfsdk:"analytics_secured"`
 	ForwardPerRequestKey types.Bool  `tfsdk:"forward_per_request_key"`
 	MaxInputAttachments  types.Int64 `tfsdk:"max_input_attachments"`
 	MaxRetryAttempts     types.Int64 `tfsdk:"max_retry_attempts"`
@@ -222,6 +223,7 @@ func (r *toolsetResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				Description:   "MCP transport: `" + strings.Join(toolsetTransports, "` or `") + "`. DIAL Core defaults to `HTTP`.",
 			},
 			"forward_auth_token":      defaultedBool("Forward the caller's authorization token to the toolset. Defaults to false."),
+			"analytics_secured":       defaultedBool("Whether analytics records of calls to the toolset are secured. DIAL Core 0.51.0 adds the flag; DIAL Core decides the value when it is not set."),
 			"forward_per_request_key": defaultedBool("Forward the per-request key to the toolset. Defaults to false."),
 			"max_input_attachments":   schema.Int64Attribute{Optional: true, Description: "Maximum number of attachments in one request."},
 			"max_retry_attempts":      defaultedInt("Maximum number of retry attempts. DIAL Core defaults to 1."),
@@ -316,6 +318,7 @@ func toolsetFromPlan(ctx context.Context, plan toolsetModel) (*client.ToolSet, e
 		CatalogSchemaID:      stringPointer(plan.CatalogSchemaID),
 		Transport:            stringPointer(plan.Transport),
 		ForwardAuthToken:     boolPointer(plan.ForwardAuthToken),
+		AnalyticsSecured:     boolPointer(plan.AnalyticsSecured),
 		ForwardPerRequestKey: boolPointer(plan.ForwardPerRequestKey),
 		MaxInputAttachments:  int64Pointer(plan.MaxInputAttachments),
 		MaxRetryAttempts:     int64Pointer(plan.MaxRetryAttempts),
@@ -479,6 +482,7 @@ func setToolsetBodyState(ctx context.Context, state *toolsetBody, ts *client.Too
 	state.CatalogSchemaID = stringValue(ts.CatalogSchemaID)
 	state.Transport = stringValue(ts.Transport)
 	state.ForwardAuthToken = boolValue(ts.ForwardAuthToken)
+	state.AnalyticsSecured = boolValue(ts.AnalyticsSecured)
 	state.ForwardPerRequestKey = boolValue(ts.ForwardPerRequestKey)
 	state.MaxInputAttachments = int64Value(ts.MaxInputAttachments)
 	state.MaxRetryAttempts = int64Value(ts.MaxRetryAttempts)

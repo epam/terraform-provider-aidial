@@ -420,6 +420,13 @@ func (c *Client) DeleteRole(ctx context.Context, bucket, path string) error {
 	return deleteResource(ctx, c, c.roleURL(bucket, path))
 }
 
+// KeyBudget is the budget a key is charged to: the cost object and the policy
+// DIAL Core 0.51.0 applies.
+type KeyBudget struct {
+	CostObject *string `json:"costObject,omitempty"`
+	Policy     *string `json:"policy,omitempty"`
+}
+
 type Key struct {
 	// AllowedIPAddressRanges is not managed by the provider: Core serves it as an
 	// IpAddressRanges object it cannot reload after a PUT (see key-state-consistency),
@@ -430,6 +437,7 @@ type Key struct {
 	Role                   string          `json:"role,omitempty"`
 	Roles                  []string        `json:"roles,omitempty"`
 	Secured                *bool           `json:"secured,omitempty"`
+	Budget                 *KeyBudget      `json:"budget,omitempty"`
 	Name                   string          `json:"name,omitempty"`
 	Status                 string          `json:"status,omitempty"`
 }
@@ -671,6 +679,7 @@ type Model struct {
 	EndOfService         *string                   `json:"endOfService,omitempty"`
 	Provider             *string                   `json:"provider,omitempty"`
 	ForwardAuthToken     *bool                     `json:"forwardAuthToken,omitempty"`
+	AnalyticsSecured     *bool                     `json:"analyticsSecured,omitempty"`
 	MaxRetryAttempts     *int64                    `json:"maxRetryAttempts,omitempty"`
 	MaxInputAttachments  *int64                    `json:"maxInputAttachments,omitempty"`
 	Author               *string                   `json:"author,omitempty"`

@@ -108,6 +108,7 @@ variable "crm_client_secret" {
 ### Optional
 
 - `allow_user_external_services` (Boolean) Allow users to add their own external services to the application.
+- `analytics_secured` (Boolean) Whether analytics records of calls to the application are secured. DIAL Core 0.51.0 adds the flag; DIAL Core decides the value when it is not set.
 - `application_properties` (Dynamic) Values for the properties of the application type schema (free-form object, sent to DIAL as-is).
 - `application_type_schema_id` (String) URI (`$id`) of the application type schema, for example the `schema_id` of an `aidial_application_type_schema`. Schema-based applications take no `endpoint`.
 - `base_url` (String) Application-level base URL that completes `interfaces` entries without their own `base_url`.
@@ -136,6 +137,7 @@ variable "crm_client_secret" {
 - `name` (String) Application name sent in the DIAL API request body. DIAL Core derives the name from the bucket and path, so it can be omitted; then it is read back from the API.
 - `override_name` (String) Override of the application name presented to clients.
 - `reference` (String) Reference identifier of the application. DIAL Core generates one when it is not set.
+- `resource_dependencies` (Attributes List) Resources the application asks DIAL Core to grant it when a request starts (DIAL Core 0.51.0). A dependency is a request, not a grant: Core checks the initiator's reach and the required consent per request. (see [below for nested schema](#nestedatt--resource_dependencies))
 - `responses_defaults` (Dynamic) Default request parameters for Responses API requests (free-form object, sent to DIAL as-is).
 - `responses_endpoint` (String) Endpoint used for Responses API requests.
 - `routes` (Attributes Map) Routes of the application, keyed by route name. DIAL Core fills `order`, `methods`, `permissions`, `max_retry_attempts` and similar fields in when they are not set. Set `routes = {}` to remove all routes. (see [below for nested schema](#nestedatt--routes))
@@ -245,6 +247,22 @@ Optional:
 
 - `domain_override` (String) Domain override for MCP apps.
 
+
+
+<a id="nestedatt--resource_dependencies"></a>
+### Nested Schema for `resource_dependencies`
+
+Required:
+
+- `access` (Set of String) Access the dependency requests: `READ` and/or `WRITE`.
+- `link_id` (String) Identity of this entry within the application's declaration. It must be unique.
+- `target_url` (String) DIAL resource URL: `<type>/<bucket>/<path>` for a concrete bucket, or `<type>/{current-user}/<path>` for the calling user's own bucket.
+
+Optional:
+
+- `delegate` (Boolean) Whether the dependency is delegated. Defaults to false. DIAL Core accepts a delegated dependency only with `READ` access, not required, and an `applications/...` target.
+- `kind` (String) Descriptor kind. Must be `dial.resourceLink`, which is also the default.
+- `required` (Boolean) When true, an unresolvable or unconsented dependency fails the call with 403. When false, which is the default, the dependency degrades silently. DIAL Core rejects `true` together with `delegate`.
 
 
 <a id="nestedatt--routes"></a>

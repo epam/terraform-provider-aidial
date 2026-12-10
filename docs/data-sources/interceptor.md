@@ -35,6 +35,7 @@ output "interceptor_endpoint" {
 
 ### Read-Only
 
+- `analytics_secured` (Boolean) Whether analytics records of calls to the interceptor are secured.
 - `api_name` (String) Canonical interceptor name returned by the DIAL API.
 - `base_url` (String) Interceptor-level base URL that completes `interfaces` entries without their own `base_url`.
 - `catalog_properties` (Dynamic) Catalog metadata of the interceptor (free-form object).

@@ -25,13 +25,14 @@ func aliasDataSourceBodyAttributes() map[string]schema.Attribute {
 		return schema.StringAttribute{Computed: true, Description: description}
 	}
 	return map[string]schema.Attribute{
-		"present_as":           str("What the alias is shown as: `model`, `application` or `toolset`."),
-		"target_path":          str("The deployment the alias points at: `models/<name>`, `applications/<name>` or `toolsets/<name>`."),
+		"present_as":           str("What the alias is shown as: `model`, `application`, `toolset` or `router`."),
+		"target_path":          str("The deployment the alias points at: `models/<name>`, `applications/<name>`, `toolsets/<name>` or `routers/<name>`."),
 		"display_name":         str("Human-readable alias name."),
 		"description":          str("Alias description."),
 		"display_version":      str("Version shown for the alias."),
 		"icon_url":             str("URL of the alias icon."),
 		"intro":                str("Introductory text shown for the alias."),
+		"analytics_secured":    schema.BoolAttribute{Computed: true, Description: "Whether analytics records of calls to the alias are secured."},
 		"user_roles":           schema.SetAttribute{Computed: true, ElementType: types.StringType, Description: "Roles allowed to use the alias."},
 		"description_keywords": schema.SetAttribute{Computed: true, ElementType: types.StringType, Description: "Keywords that help find the alias by description."},
 	}

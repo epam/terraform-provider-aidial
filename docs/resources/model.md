@@ -97,10 +97,11 @@ resource "aidial_model" "example" {
 
 - `bucket` (String) Target DIAL bucket. Must be "platform".
 - `path` (String) Model path inside the target bucket.
-- `type` (String) DIAL model type, for example CHAT.
+- `type` (String) DIAL model type: `CHAT`, `COMPLETION`, `EMBEDDING`, `MODERATION` or `TRANSCRIPTION`.
 
 ### Optional
 
+- `analytics_secured` (Boolean)
 - `author` (String)
 - `base_url` (String) Model-level base URL (sent to DIAL as `baseUrl`). Completes `interfaces` entries that declare no `base_url`; on its own it serves only the interface types declared in `interfaces`.
 - `catalog_properties` (Dynamic) Catalog metadata of the model (free-form object, sent to DIAL as `catalogProperties`), e.g. provider, vendor, license, knowledgeCutoffDate, parameters.

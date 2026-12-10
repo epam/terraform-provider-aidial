@@ -36,6 +36,7 @@ output "toolset_endpoint" {
 ### Read-Only
 
 - `allowed_tools` (Set of String) Names of the tools the toolset exposes.
+- `analytics_secured` (Boolean)
 - `api_name` (String) Canonical toolset name returned by the DIAL API.
 - `auth_settings` (Attributes) How DIAL Core authenticates to the toolset. The client secret is never exposed. (see [below for nested schema](#nestedatt--auth_settings))
 - `author` (String) Toolset author.

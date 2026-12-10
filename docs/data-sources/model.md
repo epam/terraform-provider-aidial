@@ -41,6 +41,7 @@ output "gpt4o_endpoint" {
 
 ### Read-Only
 
+- `analytics_secured` (Boolean)
 - `api_name` (String) Canonical model name returned by the DIAL API.
 - `author` (String)
 - `base_url` (String) Model-level base URL used by `interfaces` entries that declare no `base_url`.

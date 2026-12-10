@@ -7,6 +7,7 @@ import (
 
 	"github.com/epam/terraform-provider-aidial/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -14,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
 
 type keyResource struct {
@@ -29,6 +31,7 @@ type keyResourceModel struct {
 	Role    types.String `tfsdk:"role"`
 	Roles   types.Set    `tfsdk:"roles"`
 	Secured types.Bool   `tfsdk:"secured"`
+	Budget  types.Object `tfsdk:"budget"`
 	Name    types.String `tfsdk:"name"`
 	Status  types.String `tfsdk:"status"`
 }
@@ -89,6 +92,14 @@ func (r *keyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 				Computed:    true,
 				Description: "Whether the key is secured.",
 			},
+			"budget": schema.SingleNestedAttribute{
+				Optional:    true,
+				Description: "Budget the key is charged to. DIAL Core 0.51.0 adds it, and rejects a budget that lacks `cost_object` or `policy`.",
+				Attributes: map[string]schema.Attribute{
+					"cost_object": schema.StringAttribute{Required: true, Validators: []validator.String{stringvalidator.LengthAtLeast(1)}, Description: "Cost object the key's calls are charged to."},
+					"policy":      schema.StringAttribute{Required: true, Validators: []validator.String{stringvalidator.LengthAtLeast(1)}, Description: "Name of an existing budget policy applied to the key. DIAL Core rejects a policy that does not exist."},
+				},
+			},
 			"name": schema.StringAttribute{
 				Computed:    true,
 				Description: "Key name returned by the DIAL API.",
@@ -138,8 +149,24 @@ func keyFromPlan(ctx context.Context, plan keyResourceModel) (*client.Key, error
 		result.Roles = roles
 	}
 
+	if !plan.Budget.IsNull() && !plan.Budget.IsUnknown() {
+		var budget keyBudgetModel
+		if diags := plan.Budget.As(ctx, &budget, basetypes.ObjectAsOptions{}); diags.HasError() {
+			return nil, fmt.Errorf("invalid budget")
+		}
+		result.Budget = &client.KeyBudget{CostObject: stringPointer(budget.CostObject), Policy: stringPointer(budget.Policy)}
+	}
+
 	return result, nil
 }
+
+// keyBudgetModel is the budget block of aidial_key.
+type keyBudgetModel struct {
+	CostObject types.String `tfsdk:"cost_object"`
+	Policy     types.String `tfsdk:"policy"`
+}
+
+var keyBudgetAttrTypes = map[string]attr.Type{"cost_object": types.StringType, "policy": types.StringType}
 
 // optionalString maps an optional API string to state. DIAL Core omits empty
 // values, so an empty api is stored as null, except when prior (the plan on
@@ -171,6 +198,18 @@ func setKeyState(ctx context.Context, state *keyResourceModel, key *client.Key) 
 	state.Roles = roles
 	state.Name = types.StringValue(key.Name)
 	state.Status = types.StringValue(key.Status)
+
+	state.Budget = types.ObjectNull(keyBudgetAttrTypes)
+	if key.Budget != nil {
+		budget, diags := types.ObjectValueFrom(ctx, keyBudgetAttrTypes, keyBudgetModel{
+			CostObject: stringValue(key.Budget.CostObject),
+			Policy:     stringValue(key.Budget.Policy),
+		})
+		if diags.HasError() {
+			return fmt.Errorf("failed to set budget: %s", diags.Errors()[0].Summary())
+		}
+		state.Budget = budget
+	}
 
 	if key.Secured == nil {
 		state.Secured = types.BoolNull()

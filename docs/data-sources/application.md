@@ -36,6 +36,7 @@ output "application_endpoint" {
 ### Read-Only
 
 - `allow_user_external_services` (Boolean) Whether users may add their own external services.
+- `analytics_secured` (Boolean) Whether analytics records of calls to the application are secured.
 - `api_name` (String) Canonical application name returned by the DIAL API.
 - `application_properties` (Dynamic) Values for the properties of the application type schema (free-form object).
 - `application_type_schema_id` (String) URI (`$id`) of the application type schema.
@@ -66,6 +67,7 @@ output "application_endpoint" {
 - `name` (String) Application name returned by the DIAL API.
 - `override_name` (String) Override of the application name presented to clients.
 - `reference` (String) Reference identifier of the application.
+- `resource_dependencies` (Attributes List) Resources the application asks DIAL Core to grant it when a request starts. (see [below for nested schema](#nestedatt--resource_dependencies))
 - `responses_defaults` (Dynamic) Default request parameters for Responses API requests (free-form object).
 - `responses_endpoint` (String) Endpoint used for Responses API requests.
 - `routes` (Attributes Map) Routes of the application, keyed by route name. (see [below for nested schema](#nestedatt--routes))
@@ -170,6 +172,19 @@ Read-Only:
 
 - `domain_override` (String) Domain override for MCP apps.
 
+
+
+<a id="nestedatt--resource_dependencies"></a>
+### Nested Schema for `resource_dependencies`
+
+Read-Only:
+
+- `access` (Set of String) Access the dependency requests: `READ` and/or `WRITE`.
+- `delegate` (Boolean) Whether the dependency is delegated.
+- `kind` (String) Descriptor kind.
+- `link_id` (String) Identity of the entry within the application's declaration.
+- `required` (Boolean) Whether an unresolvable or unconsented dependency fails the call.
+- `target_url` (String) DIAL resource URL of the dependency.
 
 
 <a id="nestedatt--routes"></a>

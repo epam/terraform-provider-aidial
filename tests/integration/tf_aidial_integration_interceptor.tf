@@ -7,6 +7,7 @@ resource "aidial_interceptor" "tf_aidial_integration_interceptor" {
   endpoint           = "http://interceptor.example.invalid/intercept"
   user_roles         = ["ci-role"]
   max_retry_attempts = 2
+  analytics_secured  = true
 
   default_headers = {
     "X-Team" = "ci"

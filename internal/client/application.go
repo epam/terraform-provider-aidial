@@ -28,6 +28,7 @@ type Application struct {
 	ApplicationTypeSchemaID *string                   `json:"application_type_schema_id,omitempty"`
 	CatalogSchemaID         *string                   `json:"catalog_schema_id,omitempty"`
 	ForwardAuthToken        *bool                     `json:"forward_auth_token,omitempty"`
+	AnalyticsSecured        *bool                     `json:"analytics_secured,omitempty"`
 	MaxRetryAttempts        *int64                    `json:"max_retry_attempts,omitempty"`
 	UserRoles               *[]string                 `json:"user_roles,omitempty"`
 	Interceptors            *[]string                 `json:"interceptors,omitempty"`
@@ -47,6 +48,10 @@ type Application struct {
 	AllowUserExternalServices *bool     `json:"allow_user_external_services,omitempty"`
 
 	Mcp *ApplicationMcp `json:"mcp,omitempty"`
+	// ResourceDependencies are the resources the application asks DIAL Core to
+	// grant it at request time (DIAL Core 0.51.0). Core omits the key when the
+	// application declares none.
+	ResourceDependencies []ApplicationResourceDependency `json:"resource_dependencies,omitempty"`
 	// Routes reuses Route, whose keys are camelCase; Name and Status stay
 	// empty because the map key is the route name.
 	Routes           map[string]Route                      `json:"routes,omitempty"`
@@ -58,6 +63,23 @@ type Application struct {
 	CatalogProperties     json.RawMessage `json:"catalog_properties,omitempty"`
 	// ResponsesDefaults is a free-form object like Defaults, applied to Responses API requests.
 	ResponsesDefaults json.RawMessage `json:"responses_defaults,omitempty"`
+}
+
+// ApplicationResourceDependency is one entry of resource_dependencies. A
+// dependency is a request, not a grant: Core checks the initiator's reach and
+// the required consent when a request starts.
+type ApplicationResourceDependency struct {
+	LinkID   *string                   `json:"link_id,omitempty"`
+	Kind     *string                   `json:"kind,omitempty"`
+	Access   []string                  `json:"access,omitempty"`
+	Required *bool                     `json:"required,omitempty"`
+	Delegate *bool                     `json:"delegate,omitempty"`
+	Target   *ResourceDependencyTarget `json:"target,omitempty"`
+}
+
+// ResourceDependencyTarget names the dependency's resource by DIAL URL.
+type ResourceDependencyTarget struct {
+	URL *string `json:"url,omitempty"`
 }
 
 // ApplicationMcp is the mcp object of an application. Its keys are camelCase.

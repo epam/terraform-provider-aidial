@@ -29,6 +29,7 @@ data "aidial_file_toolset" "search" {
 ### Read-Only
 
 - `allowed_tools` (Set of String) Names of the tools the toolset exposes.
+- `analytics_secured` (Boolean)
 - `auth_settings` (Attributes) How DIAL Core authenticates to the toolset. The client secret is never exposed. (see [below for nested schema](#nestedatt--auth_settings))
 - `author` (String) Toolset author.
 - `base_url` (String) Toolset-level base URL used by `interfaces` entries without their own `base_url`.

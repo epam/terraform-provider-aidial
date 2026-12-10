@@ -51,6 +51,7 @@ type interceptorBody struct {
 	IconURL          types.String `tfsdk:"icon_url"`
 	CatalogSchemaID  types.String `tfsdk:"catalog_schema_id"`
 	ForwardAuthToken types.Bool   `tfsdk:"forward_auth_token"`
+	AnalyticsSecured types.Bool   `tfsdk:"analytics_secured"`
 	MaxRetryAttempts types.Int64  `tfsdk:"max_retry_attempts"`
 
 	UserRoles      types.Set    `tfsdk:"user_roles"`
@@ -135,6 +136,12 @@ func (r *interceptorResource) Schema(_ context.Context, _ resource.SchemaRequest
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 				Description:   "Forward the caller's authorization token to the interceptor. DIAL Core defaults to false.",
 			},
+			"analytics_secured": schema.BoolAttribute{
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+				Description:   "Whether analytics records of calls to the interceptor are secured. DIAL Core 0.51.0 adds the flag; DIAL Core decides the value when it is not set.",
+			},
 			"max_retry_attempts": schema.Int64Attribute{
 				Optional:      true,
 				Computed:      true,
@@ -200,6 +207,7 @@ func interceptorFromPlan(ctx context.Context, plan interceptorModel) (*client.In
 		IconURL:          stringPointer(plan.IconURL),
 		CatalogSchemaID:  stringPointer(plan.CatalogSchemaID),
 		ForwardAuthToken: boolPointer(plan.ForwardAuthToken),
+		AnalyticsSecured: boolPointer(plan.AnalyticsSecured),
 		MaxRetryAttempts: int64Pointer(plan.MaxRetryAttempts),
 
 		MaxInputAttachments: int64Pointer(plan.MaxInputAttachments),
@@ -277,6 +285,7 @@ func setInterceptorBodyState(ctx context.Context, state *interceptorBody, ic *cl
 	state.IconURL = stringValue(ic.IconURL)
 	state.CatalogSchemaID = stringValue(ic.CatalogSchemaID)
 	state.ForwardAuthToken = boolValue(ic.ForwardAuthToken)
+	state.AnalyticsSecured = boolValue(ic.AnalyticsSecured)
 	state.MaxRetryAttempts = int64Value(ic.MaxRetryAttempts)
 
 	userRoles, err := stringSetFromAPI(ctx, ic.UserRoles)

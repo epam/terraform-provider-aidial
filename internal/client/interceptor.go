@@ -22,6 +22,7 @@ type Interceptor struct {
 	DisplayVersion   *string                   `json:"displayVersion,omitempty"`
 	IconURL          *string                   `json:"iconUrl,omitempty"`
 	ForwardAuthToken *bool                     `json:"forwardAuthToken,omitempty"`
+	AnalyticsSecured *bool                     `json:"analyticsSecured,omitempty"`
 	MaxRetryAttempts *int64                    `json:"maxRetryAttempts,omitempty"`
 	UserRoles        *[]string                 `json:"userRoles,omitempty"`
 	DefaultHeaders   map[string]string         `json:"defaultHeaders,omitempty"`

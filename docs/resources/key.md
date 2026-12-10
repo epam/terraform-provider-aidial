@@ -41,6 +41,7 @@ resource "aidial_key" "example" {
 
 ### Optional
 
+- `budget` (Attributes) Budget the key is charged to. DIAL Core 0.51.0 adds it, and rejects a budget that lacks `cost_object` or `policy`. (see [below for nested schema](#nestedatt--budget))
 - `project` (String) Project associated with the key.
 - `role` (String) Primary role associated with the key.
 - `roles` (Set of String) Roles associated with the key.
@@ -51,6 +52,14 @@ resource "aidial_key" "example" {
 - `id` (String) The ID of this resource.
 - `name` (String) Key name returned by the DIAL API.
 - `status` (String) Key status returned by the DIAL API.
+
+<a id="nestedatt--budget"></a>
+### Nested Schema for `budget`
+
+Required:
+
+- `cost_object` (String) Cost object the key's calls are charged to.
+- `policy` (String) Name of an existing budget policy applied to the key. DIAL Core rejects a policy that does not exist.
 
 ## Import
 

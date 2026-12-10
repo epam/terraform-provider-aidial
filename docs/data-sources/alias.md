@@ -35,6 +35,7 @@ output "alias_target" {
 
 ### Read-Only
 
+- `analytics_secured` (Boolean) Whether analytics records of calls to the alias are secured.
 - `api_name` (String) Canonical alias name returned by the DIAL API.
 - `description` (String) Alias description.
 - `description_keywords` (Set of String) Keywords that help find the alias by description.
@@ -44,6 +45,6 @@ output "alias_target" {
 - `id` (String) Resource identifier in the form <bucket>/<path>.
 - `intro` (String) Introductory text shown for the alias.
 - `name` (String) Alias name returned by the DIAL API.
-- `present_as` (String) What the alias is shown as: `model`, `application` or `toolset`.
-- `target_path` (String) The deployment the alias points at: `models/<name>`, `applications/<name>` or `toolsets/<name>`.
+- `present_as` (String) What the alias is shown as: `model`, `application`, `toolset` or `router`.
+- `target_path` (String) The deployment the alias points at: `models/<name>`, `applications/<name>`, `toolsets/<name>` or `routers/<name>`.
 - `user_roles` (Set of String) Roles allowed to use the alias.

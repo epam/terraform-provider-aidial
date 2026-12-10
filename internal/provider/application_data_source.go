@@ -37,6 +37,7 @@ func applicationDataSourceBodyAttributes() map[string]schema.Attribute {
 		"icon_url":                   str("URL of the application icon."),
 		"catalog_schema_id":          str("URI (`$id`) of the catalog schema describing `catalog_properties`."),
 		"forward_auth_token":         schema.BoolAttribute{Computed: true, Description: "Whether the caller's authorization token is forwarded to the application."},
+		"analytics_secured":          schema.BoolAttribute{Computed: true, Description: "Whether analytics records of calls to the application are secured."},
 		"max_retry_attempts":         schema.Int64Attribute{Computed: true, Description: "Maximum number of retry attempts."},
 		"user_roles":                 schema.SetAttribute{Computed: true, ElementType: types.StringType, Description: "Roles allowed to use the application."},
 		"default_headers": schema.MapAttribute{

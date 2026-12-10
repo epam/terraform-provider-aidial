@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- `aidial_model`, `aidial_interceptor`, `aidial_toolset`, `aidial_application`, `aidial_alias`, their data sources and `aidial_file_model`: `analytics_secured`, which DIAL Core 0.51.0 adds (`analyticsSecured`; `analytics_secured` on toolsets and applications, which use snake_case). It is optional and computed, so a value DIAL Core fills in reads back without an error.
+- `aidial_application` and its data sources: `resource_dependencies`, a list of `link_id`, `kind`, `access`, `required`, `delegate` and `target_url` (`target.url`). A dependency is a request, not a grant: DIAL Core checks reach and consent per request.
+- `aidial_key`: `budget` with `cost_object` and `policy`. Both are required and the policy must already exist in Core.
+- `aidial_alias`: `present_as = "router"` and `routers/<name>` targets. There is no router resource yet.
+- `aidial_model`: the `type` description lists `MODERATION` and `TRANSCRIPTION`, the types DIAL Core 0.51.0 adds. The provider never restricted `type`, so no behavior changes.
+
+### Changed
+
+- The OpenAPI contract and the default Core image for tests are now 0.51.0 (the upstream document still says `0.51.0-rc.6` in `info.version`), and the stub Core in `stub/docker-compose.yml` moves from 0.48.1 to 0.51.0.
+- Core 0.51.0 also adds routers, plugins, packages, policies and budgets, which the provider does not manage yet.
+
 ## 0.3.7 - 2026-12-03
 
 ### Added
