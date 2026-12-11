@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+## 0.3.10 - 2026-12-11
+
 ### Added
 
 - `aidial_package` resource and data source for the DIAL Core package API (`/v1/packages`, a preview API that may change): a named group of deployments that a policy refers to as `@<package>` in `object`. It takes `bucket` (`platform` only) and `path` (a single name, no `/`), a required `deployments` list (at least one; DIAL Core keeps the order) and an optional `description`, and computes `reference` (`@<path>`), which `aidial_policy.object` can use so Terraform creates the package first and deletes it last (DIAL Core answers 409 when a policy still names it). Imported by `<bucket>/<path>`. There is no `aidial_file_package` data source, because DIAL Core has no static-configuration endpoint for packages. Needs DIAL Core 0.51.0 or newer.

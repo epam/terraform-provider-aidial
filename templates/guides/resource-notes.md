@@ -87,7 +87,7 @@ Attribute names are snake_case in Terraform (and in DIAL Core's toolset JSON). `
 
 - `path` is `<name>`, or `<costObject>/<name>` for a project policy. At most one folder level, and DIAL Core derives the policy's `id` and cost object from the path, so neither is an attribute and the provider never sends them.
 - A `budget` needs a `priority` and a `cap` must not have one; the provider checks that at plan time, along with `per` (one of `[]`, `["subject"]`, `["object"]`, `["subject", "object"]`) and `cost` (at least one of `day` and `month`). DIAL Core checks the rest, for example that `quantity` is `cost`, and its message is shown at apply.
-- `object` is a set of deployment names, `@<package>` references, or the single element `*`. DIAL Core returns the names sorted, which is why it is a set. Policy packages are not managed by this provider, so `@<package>` works only for a package created outside Terraform.
+- `object` is a set of deployment names, `@<package>` references, or the single element `*`. DIAL Core returns the names sorted, which is why it is a set. Manage the package with `aidial_package` and use its `reference`, so Terraform orders the two.
 - `subject` rules keep their order and `targets` keep theirs. To match everybody use `{ function = "TRUE", source = "sub" }`; DIAL Core rejects an empty `subject`.
 - `broker`, `harness` and `packages` are not modelled: DIAL Core answers 422 "not supported yet".
 - DIAL Core refuses to delete a policy that an assignment references (409). Reference the policy from the assignment (`policy = aidial_policy.x.path`) so Terraform destroys the assignment first.
@@ -101,7 +101,16 @@ Attribute names are snake_case in Terraform (and in DIAL Core's toolset JSON). `
 - `policy` is the path of an existing policy. DIAL Core answers 422 when it does not exist, or when neither the policy nor the assignment pins a `subject`. A cap that pins its own subject takes no assignment.
 - `expires_at` is an RFC 3339 date-time with an offset. `attached_to` is `<costObject>/<id>` of a budget assignment of the same cost object.
 
-`aidial_policy` and `aidial_policy_assignment` (data sources) read one by `bucket` and `path`. There are no `aidial_file_*` versions: DIAL Core has no static-configuration endpoint for them. See `openspec/specs/policy-resource` and `openspec/specs/policy-assignment-resource` once archived.
+`aidial_policy` and `aidial_policy_assignment` (data sources) read one by `bucket` and `path`. There are no `aidial_file_*` versions: DIAL Core has no static-configuration endpoint for them. See `openspec/specs/policy-resource` and `openspec/specs/policy-assignment-resource`.
+
+## aidial_package
+
+`aidial_package` manages a DIAL Core package (`/v1/packages/{bucket}/{path}`): a named group of deployments that a policy refers to as `@<package>` in its `object`. The API is a preview and may change. A few notes:
+
+- `bucket` is `platform` and `path` is a single name without `/` (DIAL Core accepts letters, digits and `._%:@[]()-`). DIAL Core derives the package's `name` from the path, so it is not an attribute.
+- `deployments` is a list with at least one name. DIAL Core keeps the order and any duplicates, which is why it is a list and not a set.
+- `reference` is computed as `@<path>`. Put it in `aidial_policy.object` so Terraform creates the package before the policy and deletes it after. DIAL Core answers 409 when a package is deleted while a policy still names it.
+- `aidial_package` (data source) reads one by `bucket` and `path`. There is no `aidial_file_package`: DIAL Core has no static-configuration endpoint for packages. See `openspec/specs/package-resource`.
 
 ## aidial_global_settings
 
