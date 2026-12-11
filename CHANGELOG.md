@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- `aidial_global_settings` resource and `aidial_global_settings` and `aidial_file_global_settings` data sources for the DIAL Core global settings, a singleton document (`/v1/settings/{bucket}/global`, a preview API). The resource takes only `bucket` (`platform`), because the path is always `global`, and is imported by bucket name (`terraform import aidial_global_settings.example platform`). It manages `global_interceptors`, `retriable_error_codes`, `rate_limit_schedule`, `spending_limits` and `analytics.secured_subject`. A save replaces the whole document, and `terraform destroy` deletes it. `aidial_file_global_settings` reads the static configuration and takes no arguments.
+
 ### Fixed
 
 - Bump `golang.org/x/net` to v0.65.0, with the other `golang.org/x` modules it needs. Versions before v0.64.0 are affected by GO-2026-7051 (excessive CPU in IDNA processing) and GO-2026-7052 (excessive CPU in `ReverseProxy` when forwarding many trailers), which `govulncheck` reports for the provider.

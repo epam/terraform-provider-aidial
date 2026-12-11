@@ -85,6 +85,7 @@ Every resource and data source has a generated page with its attributes and an e
 | | [`aidial_bucket`](docs/data-sources/bucket.md) | The bucket owned by the configured key. |
 | [`aidial_catalog_schema`](docs/resources/catalog_schema.md) | [`aidial_catalog_schema`](docs/data-sources/catalog_schema.md) | JSON Schema that models reference through `catalog_schema_id`. |
 | [`aidial_interceptor`](docs/resources/interceptor.md) | [`aidial_interceptor`](docs/data-sources/interceptor.md), [`aidial_file_interceptor`](docs/data-sources/file_interceptor.md) | Service in the request pipeline. |
+| [`aidial_global_settings`](docs/resources/global_settings.md) | [`aidial_global_settings`](docs/data-sources/global_settings.md), [`aidial_file_global_settings`](docs/data-sources/file_global_settings.md) | Core-wide settings singleton (preview API): global interceptors, retriable errors, rate-limit schedule, spending limits, analytics. |
 | [`aidial_key`](docs/resources/key.md) | | API key bound to a role. |
 | [`aidial_model`](docs/resources/model.md) | [`aidial_model`](docs/data-sources/model.md), [`aidial_file_model`](docs/data-sources/file_model.md) | Model deployment: endpoint, features, pricing, upstreams. |
 | [`aidial_role`](docs/resources/role.md) | [`aidial_role`](docs/data-sources/role.md) | Role: limits, share, cost limits, topics. |
@@ -112,6 +113,7 @@ terraform import aidial_translator.example '<bucket>/<path>'
 terraform import aidial_application.example '<bucket>/<path>'
 terraform import aidial_alias.example '<bucket>/<path>'
 terraform import aidial_router.example '<bucket>/<path>'
+terraform import aidial_global_settings.example platform   # singleton: the ID is the bucket
 ```
 
 Import only sets `id`, `bucket`, and `path`; every other attribute, including `name`, is populated by the subsequent refresh.
