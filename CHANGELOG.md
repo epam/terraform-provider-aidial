@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+### Fixed
+
+- Bump `golang.org/x/net` to v0.65.0, with the other `golang.org/x` modules it needs. Versions before v0.64.0 are affected by GO-2026-7051 (excessive CPU in IDNA processing) and GO-2026-7052 (excessive CPU in `ReverseProxy` when forwarding many trailers), which `govulncheck` reports for the provider.
+
 ## 0.3.9 - 2026-12-10
 
 ### Added
