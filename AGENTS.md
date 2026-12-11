@@ -48,3 +48,7 @@ Conventions that span several files:
 ## Commits and merge requests
 
 Use Semantic Commit Messages (`type: subject`, e.g. `feat:`, `fix:`, `build:`, `ci:`, `docs:`, `chore:`) for every commit and for merge request titles. Keep the subject imperative and lowercase after the type, and put detail in the body.
+
+## Changelog
+
+Every change that affects users (a new or changed resource, data source, attribute or behavior, a fix, or a dependency bump that fixes a vulnerability) needs an entry in `CHANGELOG.md`, under `## Unreleased` in the same pull request. Group entries under `### Added`, `### Changed`, `### Fixed` or `### Removed`. Do it after the change is done, so the entry matches what shipped. Don't bump the version or create a release section: moving `Unreleased` entries into a `## X.Y.Z - YYYY-MM-DD` section is part of the release (see CONTRIBUTING "Releasing").
