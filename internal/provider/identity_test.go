@@ -113,6 +113,7 @@ func TestResourceIdentityRequired(t *testing.T) {
 		"aidial_interceptor":             &interceptorResource{},
 		"aidial_translator":              &translatorResource{},
 		"aidial_alias":                   &aliasResource{},
+		"aidial_package":                 &packageResource{},
 	}
 	for name, r := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -134,6 +135,7 @@ func TestDataSourceIdentityRequired(t *testing.T) {
 		"aidial_interceptor":             &interceptorDataSource{},
 		"aidial_translator":              &translatorDataSource{},
 		"aidial_alias":                   &aliasDataSource{},
+		"aidial_package":                 &packageDataSource{},
 	}
 	for name, d := range cases {
 		t.Run(name, func(t *testing.T) {

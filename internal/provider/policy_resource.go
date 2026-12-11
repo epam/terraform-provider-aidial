@@ -65,7 +65,7 @@ func (r *policyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"A `path` of `<name>` is an organization-wide policy and `<costObject>/<name>` is a project policy of that cost object. " +
 			"DIAL Core derives the policy's `id` and cost object from the path, so neither is an attribute. " +
 			"A policy cannot be deleted while an assignment references it. " +
-			"`broker`, `harness` and `packages` are not supported yet by DIAL Core and are not modelled, and policy packages are not managed by this provider, so an `object` entry of the form `@<package>` works only for a package created outside Terraform.",
+			"`broker`, `harness` and `packages` are not supported yet by DIAL Core and are not modelled. An `object` entry of the form `@<package>` refers to a package; create it with `aidial_package` and use its `reference` so Terraform orders the two.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
