@@ -40,24 +40,28 @@ The resource SHALL expose `id` (computed, `<bucket>/global`) and `bucket` (requi
 
 ### Requirement: aidial_global_settings attributes
 
-All attributes except `id` and `bucket` SHALL be optional and not computed:
+All attributes except `id` and `bucket` SHALL be optional and computed, because DIAL Core 0.51.0 fills in a default for everything it is not sent (empty lists, schedule `00:00` `UTC` `Mon`, spending mode `off` with cost object `ORG`, `auto_budget_selection` true and `budget_mandatory` false). The nested attributes of `rate_limit_schedule` and `spending_limits` are optional and computed too. Planned values use `UseStateForUnknown`.
 - `global_interceptors`: list of strings (order kept).
 - `retriable_error_codes`: set of integers.
-- `rate_limit_schedule`: object of `reset_time`, `timezone` and `week_start_day` (`Mon`..`Sun`).
+- `rate_limit_schedule`: object of `reset_time`, `timezone` (an IANA id) and `week_start_day` (`Mon`..`Sun`).
 - `spending_limits`: object of `default_cost_object`, `mode` (`off`, `shadow`, `enforce`), `auto_budget_selection` and `budget_mandatory`.
-- `analytics`: object with `secured_subject`, a list of `function` (`TRUE`, `FALSE`, `EQUAL`, `CONTAIN`, `REGEX`), `source` and `targets` (list of strings).
+- `analytics`: object with `secured_subject`, a list of rules. `function` (`TRUE`, `FALSE`, `EQUAL`, `CONTAIN`, `REGEX`) and `source` are required, `targets` (list of strings) is optional. DIAL Core answers 400 to a rule without a function or source, and to `EQUAL`, `CONTAIN` or `REGEX` without targets; the provider does not check targets.
 
 #### Scenario: Invalid enum
 - **WHEN** `week_start_day`, `mode` or `function` is not one of the listed values
 - **THEN** validation fails at plan time
 
+#### Scenario: Nothing configured
+- **WHEN** only `bucket` is configured
+- **THEN** the state holds the defaults DIAL Core returns and a re-plan shows no change
+
 ### Requirement: Null versus empty
 
-A field the API omits SHALL be null in state. A field configured as an empty list, set or object SHALL stay as configured when the API omits it, so it does not plan a change on every run. An empty list the API returns SHALL be an empty list when the prior value was null.
+A field the API returns SHALL be stored as returned. A field the API omits SHALL be null. The exception is a rule's `targets`: a configured empty list stays as configured when the API omits it. An empty list the API returns SHALL be an empty list.
 
 #### Scenario: Configured empty list
-- **WHEN** `global_interceptors = []` is configured and the API omits `globalInterceptors`
-- **THEN** state keeps the empty list
+- **WHEN** `retriable_error_codes = []` is configured
+- **THEN** state holds an empty set and a re-plan shows no change
 
 ### Requirement: Create, update and delete
 

@@ -51,8 +51,8 @@ func TestAccGlobalSettings_lifecycle(t *testing.T) {
 			},
 			{Config: accGlobalSettingsConfig("shadow"), PlanOnly: true},
 			{
-				Config: accGlobalSettingsConfig("enforce"),
-				Check:  resource.TestCheckResourceAttr(res, "spending_limits.mode", "enforce"),
+				Config: accGlobalSettingsConfig("off"),
+				Check:  resource.TestCheckResourceAttr(res, "spending_limits.mode", "off"),
 			},
 			{
 				ResourceName:                         res,
@@ -61,6 +61,55 @@ func TestAccGlobalSettings_lifecycle(t *testing.T) {
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "bucket",
 			},
+		},
+	})
+}
+
+// Core defaults everything that is not sent; the defaults must read back
+// without a diff, and rules must round-trip.
+func TestAccGlobalSettings_defaultsAndRules(t *testing.T) {
+	const res = "aidial_global_settings.s"
+	minimal := accProviderConfig() + `
+resource "aidial_global_settings" "s" {
+  bucket = "platform"
+}
+`
+	withRules := accProviderConfig() + `
+resource "aidial_global_settings" "s" {
+  bucket                = "platform"
+  retriable_error_codes = []
+
+  analytics = {
+    secured_subject = [
+      { function = "EQUAL", source = "roles", targets = ["restricted"] },
+      { function = "TRUE", source = "any" },
+    ]
+  }
+}
+`
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { accPreCheck(t) },
+		ProtoV6ProviderFactories: accProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: minimal,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(res, "global_interceptors.#", "0"),
+					resource.TestCheckResourceAttr(res, "spending_limits.mode", "off"),
+					resource.TestCheckResourceAttr(res, "rate_limit_schedule.timezone", "UTC"),
+					resource.TestCheckResourceAttr(res, "analytics.secured_subject.#", "0"),
+				),
+			},
+			{Config: minimal, PlanOnly: true},
+			{
+				Config: withRules,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(res, "analytics.secured_subject.#", "2"),
+					resource.TestCheckResourceAttr(res, "analytics.secured_subject.0.targets.0", "restricted"),
+					resource.TestCheckResourceAttr(res, "retriable_error_codes.#", "0"),
+				),
+			},
+			{Config: withRules, PlanOnly: true},
 		},
 	})
 }

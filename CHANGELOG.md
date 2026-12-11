@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- `aidial_global_settings` resource and `aidial_global_settings` and `aidial_file_global_settings` data sources for the DIAL Core global settings, a singleton document (`/v1/settings/{bucket}/global`, a preview API). The resource takes only `bucket` (`platform`), because the path is always `global`, and is imported by bucket name (`terraform import aidial_global_settings.example platform`). It manages `global_interceptors`, `retriable_error_codes`, `rate_limit_schedule`, `spending_limits` and `analytics.secured_subject`. A save replaces the whole document, and `terraform destroy` deletes it. `aidial_file_global_settings` reads the static configuration and takes no arguments.
+- `aidial_global_settings` resource and `aidial_global_settings` and `aidial_file_global_settings` data sources for the DIAL Core global settings, a singleton document (`/v1/settings/{bucket}/global`, a preview API). The resource takes only `bucket` (`platform`), because the path is always `global`, and is imported by bucket name (`terraform import aidial_global_settings.example platform`). It manages `global_interceptors`, `retriable_error_codes`, `rate_limit_schedule`, `spending_limits` and `analytics.secured_subject`. DIAL Core fills in a default for every setting that is not sent (empty lists, a `00:00` `UTC` `Mon` schedule, spending mode `off` with cost object `ORG`), so all of them are optional and computed. A save replaces the whole document, and `terraform destroy` deletes it. `aidial_file_global_settings` reads the static configuration and takes no arguments.
 
 ### Fixed
 

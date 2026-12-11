@@ -11,7 +11,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -89,12 +93,18 @@ func (r *globalSettingsResource) Metadata(_ context.Context, req resource.Metada
 }
 
 func (r *globalSettingsResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	// DIAL Core fills in a default for everything that is not sent (empty lists,
+	// a UTC/Mon/00:00 schedule, spending mode "off" with cost object "ORG"), so
+	// these attributes are computed too. UseStateForUnknown keeps them stable.
 	opt := func(description string) schema.StringAttribute {
-		return schema.StringAttribute{Optional: true, Description: description}
+		return schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}, Description: description}
+	}
+	flag := func(description string) schema.BoolAttribute {
+		return schema.BoolAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()}, Description: description}
 	}
 
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages the DIAL Core global settings (`PUT /v1/settings/{bucket}/global`): a singleton document with Core-wide settings. There is one per bucket, so only one `aidial_global_settings` should exist. **Preview:** the DIAL Core settings API is a preview and may change. A PUT replaces the whole document, so settings this resource does not model are dropped on the next apply, and `terraform destroy` deletes the document.",
+		MarkdownDescription: "Manages the DIAL Core global settings (`PUT /v1/settings/{bucket}/global`): a singleton document with Core-wide settings. There is one per bucket, so only one `aidial_global_settings` should exist. **Preview:** the DIAL Core settings API is a preview and may change. DIAL Core fills in a default for every setting that is not sent, and the defaults are read back into state. A PUT replaces the whole document, so settings this resource does not model are dropped on the next apply, and `terraform destroy` deletes the document.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -108,58 +118,74 @@ func (r *globalSettingsResource) Schema(_ context.Context, _ resource.SchemaRequ
 				Description:   "Target DIAL bucket. Must be \"platform\". The path is always `global`.",
 			},
 			"global_interceptors": schema.ListAttribute{
-				Optional:    true,
-				ElementType: types.StringType,
-				Description: "Names of interceptors applied to every request, in order.",
+				Optional:      true,
+				Computed:      true,
+				ElementType:   types.StringType,
+				PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+				Description:   "Names of interceptors applied to every request, in order. DIAL Core defaults to none.",
 			},
 			"retriable_error_codes": schema.SetAttribute{
-				Optional:    true,
-				ElementType: types.Int64Type,
-				Description: "HTTP status codes of upstream responses that DIAL Core retries.",
+				Optional:      true,
+				Computed:      true,
+				ElementType:   types.Int64Type,
+				PlanModifiers: []planmodifier.Set{setplanmodifier.UseStateForUnknown()},
+				Description:   "HTTP status codes of upstream responses that DIAL Core retries. DIAL Core defaults to none.",
 			},
 			"rate_limit_schedule": schema.SingleNestedAttribute{
-				Optional:    true,
-				Description: "When and in which timezone DIAL Core resets rate limits.",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Object{objectplanmodifier.UseStateForUnknown()},
+				Description:   "When and in which timezone DIAL Core resets rate limits. DIAL Core defaults to `00:00` in `UTC`, with weeks starting on `Mon`.",
 				Attributes: map[string]schema.Attribute{
-					"reset_time": opt("Time of day of the reset, as DIAL Core expects it (for example `00:00`)."),
-					"timezone":   opt("Timezone of the reset (for example `UTC`)."),
+					"reset_time": opt("Time of day of the reset (for example `00:00`)."),
+					"timezone":   opt("IANA timezone id of the reset (for example `UTC` or `Europe/Warsaw`)."),
 					"week_start_day": schema.StringAttribute{
-						Optional:    true,
-						Validators:  []validator.String{stringvalidator.OneOf(weekDays...)},
-						Description: "First day of the week: one of `Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat`, `Sun`.",
+						Optional:      true,
+						Computed:      true,
+						Validators:    []validator.String{stringvalidator.OneOf(weekDays...)},
+						PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+						Description:   "First day of the week: one of `Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat`, `Sun`.",
 					},
 				},
 			},
 			"spending_limits": schema.SingleNestedAttribute{
-				Optional:    true,
-				Description: "Spending-limit enforcement.",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Object{objectplanmodifier.UseStateForUnknown()},
+				Description:   "Spending-limit enforcement. DIAL Core defaults to mode `off`, cost object `ORG`, automatic budget selection on and no mandatory budget.",
 				Attributes: map[string]schema.Attribute{
 					"default_cost_object": opt("Cost object used when a request names none."),
 					"mode": schema.StringAttribute{
-						Optional:    true,
-						Validators:  []validator.String{stringvalidator.OneOf(spendingModes...)},
-						Description: "Enforcement mode: `off`, `shadow` or `enforce`.",
+						Optional:      true,
+						Computed:      true,
+						Validators:    []validator.String{stringvalidator.OneOf(spendingModes...)},
+						PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+						Description:   "Enforcement mode: `off`, `shadow` or `enforce`.",
 					},
-					"auto_budget_selection": schema.BoolAttribute{Optional: true, Description: "Whether DIAL Core selects a budget automatically."},
-					"budget_mandatory":      schema.BoolAttribute{Optional: true, Description: "Whether a request must name a budget."},
+					"auto_budget_selection": flag("Whether DIAL Core selects a budget automatically."),
+					"budget_mandatory":      flag("Whether a request must name a budget."),
 				},
 			},
 			"analytics": schema.SingleNestedAttribute{
-				Optional:    true,
-				Description: "Analytics settings.",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Object{objectplanmodifier.UseStateForUnknown()},
+				Description:   "Analytics settings.",
 				Attributes: map[string]schema.Attribute{
 					"secured_subject": schema.ListNestedAttribute{
-						Optional:    true,
-						Description: "Rules selecting the subjects whose analytics records are secured.",
+						Optional:      true,
+						Computed:      true,
+						PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+						Description:   "Rules selecting the subjects whose analytics records are secured. DIAL Core defaults to none.",
 						NestedObject: schema.NestedAttributeObject{
 							Attributes: map[string]schema.Attribute{
 								"function": schema.StringAttribute{
-									Optional:    true,
+									Required:    true,
 									Validators:  []validator.String{stringvalidator.OneOf(ruleFunctions...)},
 									Description: "Rule function: `TRUE`, `FALSE`, `EQUAL`, `CONTAIN` or `REGEX`.",
 								},
-								"source":  opt("Claim or attribute the rule reads."),
-								"targets": schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Values the source is compared with."},
+								"source":  schema.StringAttribute{Required: true, Description: "Claim or attribute the rule reads."},
+								"targets": schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Values the source is compared with. DIAL Core requires at least one for `EQUAL`, `CONTAIN` and `REGEX`; the provider does not check that."},
 							},
 						},
 					},
@@ -244,34 +270,12 @@ func globalSettingsToAPI(ctx context.Context, body globalSettingsBody) (*client.
 	return out, diags
 }
 
-// emptyKnownList reports whether prior is a known, configured empty list.
-func emptyKnownList(prior attr.Value) bool {
-	switch v := prior.(type) {
-	case types.List:
-		return !v.IsNull() && !v.IsUnknown() && len(v.Elements()) == 0
-	case types.Set:
-		return !v.IsNull() && !v.IsUnknown() && len(v.Elements()) == 0
-	}
-	return false
-}
-
-// objectAllNull reports whether prior is a known object whose attributes are all null,
-// which is how a configured `{}` looks.
-func objectAllNull(prior types.Object) bool {
-	if prior.IsNull() || prior.IsUnknown() {
-		return false
-	}
-	for _, v := range prior.Attributes() {
-		if !v.IsNull() {
-			return false
-		}
-	}
-	return true
-}
-
+// stringListFromAPI maps an optional API list. A missing list is null, except
+// that a configured empty list is kept, because DIAL Core may omit an empty
+// rule `targets` and null and [] must not plan a change.
 func stringListFromAPI(ctx context.Context, prior types.List, values *[]string) (types.List, diag.Diagnostics) {
 	if values == nil {
-		if emptyKnownList(prior) {
+		if !prior.IsNull() && !prior.IsUnknown() && len(prior.Elements()) == 0 {
 			return prior, nil
 		}
 		return types.ListNull(types.StringType), nil
@@ -279,25 +283,24 @@ func stringListFromAPI(ctx context.Context, prior types.List, values *[]string) 
 	return types.ListValueFrom(ctx, types.StringType, *values)
 }
 
-// globalSettingsFromAPI maps the API document to state. Anything the API omits
-// becomes null, except that a configured empty list or `{}` object is kept so a
-// config of `[]` or `{}` does not plan a change on every run.
+// globalSettingsFromAPI maps the API document to state. DIAL Core fills in a
+// default for everything that is not sent, so a missing field is only null when
+// the API really omits it (rule targets).
 func globalSettingsFromAPI(ctx context.Context, prior globalSettingsBody, api *client.GlobalSettings) (globalSettingsBody, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	var d diag.Diagnostics
 	out := globalSettingsBody{}
 
-	out.GlobalInterceptors, d = stringListFromAPI(ctx, prior.GlobalInterceptors, api.GlobalInterceptors)
-	diags.Append(d...)
+	out.GlobalInterceptors = types.ListNull(types.StringType)
+	if api.GlobalInterceptors != nil {
+		out.GlobalInterceptors, d = types.ListValueFrom(ctx, types.StringType, *api.GlobalInterceptors)
+		diags.Append(d...)
+	}
 
-	switch {
-	case api.RetriableErrorCodes != nil:
+	out.RetriableErrorCodes = types.SetNull(types.Int64Type)
+	if api.RetriableErrorCodes != nil {
 		out.RetriableErrorCodes, d = types.SetValueFrom(ctx, types.Int64Type, *api.RetriableErrorCodes)
 		diags.Append(d...)
-	case emptyKnownList(prior.RetriableErrorCodes):
-		out.RetriableErrorCodes = prior.RetriableErrorCodes
-	default:
-		out.RetriableErrorCodes = types.SetNull(types.Int64Type)
 	}
 
 	out.RateLimitSchedule = types.ObjectNull(rateLimitAttrs)
@@ -308,8 +311,6 @@ func globalSettingsFromAPI(ctx context.Context, prior globalSettingsBody, api *c
 			WeekStartDay: stringValue(s.WeekStartDay),
 		})
 		diags.Append(d...)
-	} else if objectAllNull(prior.RateLimitSchedule) {
-		out.RateLimitSchedule = prior.RateLimitSchedule
 	}
 
 	out.SpendingLimits = types.ObjectNull(spendingAttrs)
@@ -321,26 +322,20 @@ func globalSettingsFromAPI(ctx context.Context, prior globalSettingsBody, api *c
 			BudgetMandatory:     boolValue(s.BudgetMandatory),
 		})
 		diags.Append(d...)
-	} else if objectAllNull(prior.SpendingLimits) {
-		out.SpendingLimits = prior.SpendingLimits
 	}
 
 	out.Analytics = types.ObjectNull(analyticsAttrs)
 	if a := api.Analytics; a != nil {
-		var priorAnalytics analyticsModel
-		if !prior.Analytics.IsNull() && !prior.Analytics.IsUnknown() {
-			diags.Append(prior.Analytics.As(ctx, &priorAnalytics, defaultObjectAsOptions)...)
-		} else {
-			priorAnalytics.SecuredSubject = types.ListNull(securedSubjType.ElemType)
-		}
-
 		rules := types.ListNull(securedSubjType.ElemType)
-		switch {
-		case a.SecuredSubject != nil:
+		if a.SecuredSubject != nil {
+			var priorAnalytics analyticsModel
+			if !prior.Analytics.IsNull() && !prior.Analytics.IsUnknown() {
+				diags.Append(prior.Analytics.As(ctx, &priorAnalytics, defaultObjectAsOptions)...)
+			}
 			priorRules := priorRulesByIndex(ctx, priorAnalytics.SecuredSubject)
 			items := make([]attr.Value, 0, len(*a.SecuredSubject))
 			for i, rule := range *a.SecuredSubject {
-				var priorTargets types.List
+				priorTargets := types.ListNull(types.StringType)
 				if i < len(priorRules) {
 					priorTargets = priorRules[i].Targets
 				}
@@ -356,13 +351,9 @@ func globalSettingsFromAPI(ctx context.Context, prior globalSettingsBody, api *c
 			}
 			rules, d = types.ListValue(securedSubjType.ElemType, items)
 			diags.Append(d...)
-		case emptyKnownList(priorAnalytics.SecuredSubject):
-			rules = priorAnalytics.SecuredSubject
 		}
 		out.Analytics, d = types.ObjectValueFrom(ctx, analyticsAttrs, analyticsModel{SecuredSubject: rules})
 		diags.Append(d...)
-	} else if objectAllNull(prior.Analytics) {
-		out.Analytics = prior.Analytics
 	}
 
 	return out, diags

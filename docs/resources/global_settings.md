@@ -3,12 +3,12 @@
 page_title: "aidial_global_settings Resource - aidial"
 subcategory: ""
 description: |-
-  Manages the DIAL Core global settings (PUT /v1/settings/{bucket}/global): a singleton document with Core-wide settings. There is one per bucket, so only one aidial_global_settings should exist. Preview: the DIAL Core settings API is a preview and may change. A PUT replaces the whole document, so settings this resource does not model are dropped on the next apply, and terraform destroy deletes the document.
+  Manages the DIAL Core global settings (PUT /v1/settings/{bucket}/global): a singleton document with Core-wide settings. There is one per bucket, so only one aidial_global_settings should exist. Preview: the DIAL Core settings API is a preview and may change. DIAL Core fills in a default for every setting that is not sent, and the defaults are read back into state. A PUT replaces the whole document, so settings this resource does not model are dropped on the next apply, and terraform destroy deletes the document.
 ---
 
 # aidial_global_settings (Resource)
 
-Manages the DIAL Core global settings (`PUT /v1/settings/{bucket}/global`): a singleton document with Core-wide settings. There is one per bucket, so only one `aidial_global_settings` should exist. **Preview:** the DIAL Core settings API is a preview and may change. A PUT replaces the whole document, so settings this resource does not model are dropped on the next apply, and `terraform destroy` deletes the document.
+Manages the DIAL Core global settings (`PUT /v1/settings/{bucket}/global`): a singleton document with Core-wide settings. There is one per bucket, so only one `aidial_global_settings` should exist. **Preview:** the DIAL Core settings API is a preview and may change. DIAL Core fills in a default for every setting that is not sent, and the defaults are read back into state. A PUT replaces the whole document, so settings this resource does not model are dropped on the next apply, and `terraform destroy` deletes the document.
 
 ## Example Usage
 
@@ -59,10 +59,10 @@ resource "aidial_global_settings" "example" {
 ### Optional
 
 - `analytics` (Attributes) Analytics settings. (see [below for nested schema](#nestedatt--analytics))
-- `global_interceptors` (List of String) Names of interceptors applied to every request, in order.
-- `rate_limit_schedule` (Attributes) When and in which timezone DIAL Core resets rate limits. (see [below for nested schema](#nestedatt--rate_limit_schedule))
-- `retriable_error_codes` (Set of Number) HTTP status codes of upstream responses that DIAL Core retries.
-- `spending_limits` (Attributes) Spending-limit enforcement. (see [below for nested schema](#nestedatt--spending_limits))
+- `global_interceptors` (List of String) Names of interceptors applied to every request, in order. DIAL Core defaults to none.
+- `rate_limit_schedule` (Attributes) When and in which timezone DIAL Core resets rate limits. DIAL Core defaults to `00:00` in `UTC`, with weeks starting on `Mon`. (see [below for nested schema](#nestedatt--rate_limit_schedule))
+- `retriable_error_codes` (Set of Number) HTTP status codes of upstream responses that DIAL Core retries. DIAL Core defaults to none.
+- `spending_limits` (Attributes) Spending-limit enforcement. DIAL Core defaults to mode `off`, cost object `ORG`, automatic budget selection on and no mandatory budget. (see [below for nested schema](#nestedatt--spending_limits))
 
 ### Read-Only
 
@@ -73,16 +73,19 @@ resource "aidial_global_settings" "example" {
 
 Optional:
 
-- `secured_subject` (Attributes List) Rules selecting the subjects whose analytics records are secured. (see [below for nested schema](#nestedatt--analytics--secured_subject))
+- `secured_subject` (Attributes List) Rules selecting the subjects whose analytics records are secured. DIAL Core defaults to none. (see [below for nested schema](#nestedatt--analytics--secured_subject))
 
 <a id="nestedatt--analytics--secured_subject"></a>
 ### Nested Schema for `analytics.secured_subject`
 
-Optional:
+Required:
 
 - `function` (String) Rule function: `TRUE`, `FALSE`, `EQUAL`, `CONTAIN` or `REGEX`.
 - `source` (String) Claim or attribute the rule reads.
-- `targets` (List of String) Values the source is compared with.
+
+Optional:
+
+- `targets` (List of String) Values the source is compared with. DIAL Core requires at least one for `EQUAL`, `CONTAIN` and `REGEX`; the provider does not check that.
 
 
 
@@ -91,8 +94,8 @@ Optional:
 
 Optional:
 
-- `reset_time` (String) Time of day of the reset, as DIAL Core expects it (for example `00:00`).
-- `timezone` (String) Timezone of the reset (for example `UTC`).
+- `reset_time` (String) Time of day of the reset (for example `00:00`).
+- `timezone` (String) IANA timezone id of the reset (for example `UTC` or `Europe/Warsaw`).
 - `week_start_day` (String) First day of the week: one of `Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat`, `Sun`.
 
 

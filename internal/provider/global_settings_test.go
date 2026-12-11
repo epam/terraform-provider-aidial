@@ -73,29 +73,47 @@ func TestGlobalSettingsOmittedFieldsAreNull(t *testing.T) {
 	}
 }
 
-func TestGlobalSettingsKeepsConfiguredEmpty(t *testing.T) {
+// DIAL Core defaults everything it is not sent, so only rule targets can be
+// omitted; a configured empty targets list must survive that.
+func TestGlobalSettingsKeepsConfiguredEmptyTargets(t *testing.T) {
 	ctx := context.Background()
+	empty, _ := types.ListValue(types.StringType, nil)
+	rule, _ := types.ObjectValueFrom(ctx, ruleAttrs, ruleModel{Function: types.StringValue("TRUE"), Source: types.StringValue("s"), Targets: empty})
+	rules, _ := types.ListValue(securedSubjType.ElemType, []attr.Value{rule})
 	prior := nullGlobalSettingsBody()
-	prior.GlobalInterceptors, _ = types.ListValue(types.StringType, nil)
-	prior.RetriableErrorCodes, _ = types.SetValue(types.Int64Type, nil)
-	prior.SpendingLimits, _ = types.ObjectValue(spendingAttrs, map[string]attr.Value{
-		"default_cost_object": types.StringNull(), "mode": types.StringNull(),
-		"auto_budget_selection": types.BoolNull(), "budget_mandatory": types.BoolNull(),
-	})
+	prior.Analytics, _ = types.ObjectValueFrom(ctx, analyticsAttrs, analyticsModel{SecuredSubject: rules})
 
-	// API omits them: a configured [] and {} must survive instead of planning a change.
-	state, diags := globalSettingsFromAPI(ctx, prior, &client.GlobalSettings{})
+	function, source := "TRUE", "s"
+	api := &client.GlobalSettings{Analytics: &client.GlobalAnalyticsConfig{SecuredSubject: &[]client.GlobalSettingsRule{{Function: &function, Source: &source}}}}
+	state, diags := globalSettingsFromAPI(ctx, prior, api)
 	if diags.HasError() {
 		t.Fatal(diags)
 	}
-	if state.GlobalInterceptors.IsNull() || state.RetriableErrorCodes.IsNull() || state.SpendingLimits.IsNull() {
-		t.Fatalf("configured empty values were turned into null: %+v", state)
+	if !state.Analytics.Equal(prior.Analytics) {
+		t.Fatalf("configured empty targets were turned into null: %v", state.Analytics)
 	}
 
-	// But an API [] with a null prior stays distinct from null.
+	// With a null prior, omitted targets stay null.
+	state, _ = globalSettingsFromAPI(ctx, nullGlobalSettingsBody(), api)
+	if state.Analytics.Equal(prior.Analytics) {
+		t.Fatal("omitted targets must be null when none were configured")
+	}
+
+	// An empty API list is an empty list.
 	state, _ = globalSettingsFromAPI(ctx, nullGlobalSettingsBody(), &client.GlobalSettings{GlobalInterceptors: &[]string{}})
 	if state.GlobalInterceptors.IsNull() || len(state.GlobalInterceptors.Elements()) != 0 {
 		t.Fatalf("an empty API list must be an empty list: %+v", state.GlobalInterceptors)
+	}
+}
+
+func TestGlobalSettingsSchemaDefaultsAreComputed(t *testing.T) {
+	var rs resource.SchemaResponse
+	(&globalSettingsResource{}).Schema(context.Background(), resource.SchemaRequest{}, &rs)
+	for _, name := range []string{"global_interceptors", "retriable_error_codes", "rate_limit_schedule", "spending_limits", "analytics"} {
+		a := rs.Schema.Attributes[name]
+		if !a.IsOptional() || !a.IsComputed() {
+			t.Errorf("%s must be optional and computed: DIAL Core fills in a default", name)
+		}
 	}
 }
 

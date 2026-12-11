@@ -88,7 +88,8 @@ Attribute names are snake_case in Terraform (and in DIAL Core's toolset JSON). `
 - It is the exception to the `bucket` and `path` rule: it takes only `bucket` (`platform`), because Core accepts only the path `global`. `id` is `platform/global` and import takes the bucket name.
 - Create two of them and they overwrite each other, so declare one.
 - DIAL Core replaces the whole document on every save, so a setting it holds that the provider does not expose is removed by the next apply. `terraform destroy` deletes the document, which makes Core fall back to its static configuration.
-- Every attribute is optional. A value the API omits reads back as null; a configured `[]` or `{}` is kept as configured.
+- Every attribute is optional and computed: DIAL Core fills in a default for whatever you do not set (empty lists, a `00:00` `UTC` `Mon` schedule, spending mode `off` with cost object `ORG`) and the provider reads it back. DIAL Core answers 409 to `spending_limits.mode = "enforce"` while a key has no budget.
+- Each `analytics.secured_subject` rule needs `function` and `source`, and `targets` for `EQUAL`, `CONTAIN` and `REGEX`.
 
 `aidial_global_settings` (data source) reads it by `bucket`, and `aidial_file_global_settings` reads the settings from DIAL Core's static configuration. It takes no arguments and needs administrator access. See `openspec/specs/global-settings-resource`.
 
