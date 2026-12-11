@@ -26,4 +26,4 @@
 
 ## 5. Ship
 
-- [ ] 5.1 On branch `feat/policy-resources`, make one `feat:` commit with the Co-Authored-By trailer, push, and open a PR to `main`. Do not merge.
+- [x] 5.1 On branch `feat/policy-resources`, make one `feat:` commit with the Co-Authored-By trailer, push, and open a PR to `main`. Do not merge.
