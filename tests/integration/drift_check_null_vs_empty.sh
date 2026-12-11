@@ -66,5 +66,35 @@ if [ "$code" != "0" ]; then
   echo "FAIL: expected no changes after the second apply, got plan exit code $code"
   exit 1
 fi
+
+echo "== 6. Policy: edit the cap outside Terraform (per [] -> [\"subject\"], cost.day 10 -> 11)"
+POLICY_TARGET="aidial_policy.tf_aidial_integration_policy_cap"
+POLICY_URL="${DIAL_BASE_URL%/}/v1/policies/platform/tf-aidial-ci-test-policy-cap"
+dial "$POLICY_URL" | jq 'del(.id) | .per = ["subject"] | .cost.day = 11' > drifted-policy.json
+dial -X PUT -H "Content-Type: application/json" --data @drifted-policy.json "$POLICY_URL" > /dev/null
+rm -f drifted-policy.json
+
+set +e
+terraform plan -var-file="$VAR_FILE" -target="$POLICY_TARGET" -detailed-exitcode -no-color > plan.out 2>&1
+code=$?
+set -e
+if [ "$code" != "2" ] || ! grep -Eq "^[[:space:]]+[-+~] (per|cost)" plan.out; then
+  cat plan.out
+  echo "FAIL: expected a plan that reverts per and cost.day, got plan exit code $code"
+  exit 1
+fi
+terraform apply -auto-approve -var-file="$VAR_FILE" -target="$POLICY_TARGET" -no-color
+dial "$POLICY_URL" | jq -e '.per == [] and .cost.day == 10' > /dev/null \
+  || { echo "FAIL: DIAL Core does not hold per=[] and cost.day=10"; dial "$POLICY_URL"; exit 1; }
+set +e
+terraform plan -var-file="$VAR_FILE" -target="$POLICY_TARGET" -detailed-exitcode -no-color > plan.out 2>&1
+code=$?
+set -e
+if [ "$code" != "0" ]; then
+  cat plan.out
+  echo "FAIL: expected no changes after reverting the policy, got plan exit code $code"
+  exit 1
+fi
+
 rm -f plan.out
 echo "OK: null vs empty drift detected and reverted"

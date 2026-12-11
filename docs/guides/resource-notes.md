@@ -11,7 +11,7 @@ The generated pages describe every attribute. This guide collects behavior that 
 
 ## Identity (`bucket` and `path`)
 
-All twelve resources, and the `aidial_role`, `aidial_model`, `aidial_catalog_schema`, `aidial_application_type_schema`, `aidial_toolset`, `aidial_interceptor`, `aidial_translator`, `aidial_application`, `aidial_alias` and `aidial_router` data sources, share the same identity model: `bucket` and `path` are required, with no defaults. `path` must be non-empty and may contain `/` (except for interceptors, translators, aliases and routers, where DIAL Core rejects it, and for applications outside the `public` bucket). Omitting either fails validation at plan time. Both force replacement on change, and `id` is persisted as `<bucket>/<path>`. `bucket` must be `platform` for every type except toolsets, applications and aliases (DIAL Core stores those resources only there; the bucket returned by `aidial_bucket` is not accepted). Toolsets and applications accept any non-empty bucket, for example `public`, and leave it to DIAL Core to reject the ones it does not allow. Aliases accept `public` and `platform`.
+All fourteen resources, and the `aidial_role`, `aidial_model`, `aidial_catalog_schema`, `aidial_application_type_schema`, `aidial_toolset`, `aidial_interceptor`, `aidial_translator`, `aidial_application`, `aidial_alias`, `aidial_router`, `aidial_policy` and `aidial_policy_assignment` data sources, share the same identity model: `bucket` and `path` are required, with no defaults. `path` must be non-empty and may contain `/` (except for interceptors, translators, aliases and routers, where DIAL Core rejects it, and for applications outside the `public` bucket). Omitting either fails validation at plan time. Both force replacement on change, and `id` is persisted as `<bucket>/<path>`. `bucket` must be `platform` for every type except toolsets, applications and aliases (DIAL Core stores those resources only there; the bucket returned by `aidial_bucket` is not accepted). Toolsets and applications accept any non-empty bucket, for example `public`, and leave it to DIAL Core to reject the ones it does not allow. Aliases accept `public` and `platform`.
 
 ## aidial_bucket
 
@@ -81,6 +81,28 @@ Attribute names are snake_case in Terraform (and in DIAL Core's toolset JSON). `
 
 `aidial_router` (data source) reads one by `bucket` and `path`, and `aidial_file_router` reads a router from DIAL Core's static configuration by `name`. See `openspec/specs/router-resource` for the full behavior.
 
+## aidial_policy
+
+`aidial_policy` manages a DIAL Core policy (`/v1/policies/{bucket}/{path}`): a `budget` or a `cap` on the spend of a cost object. DIAL Core 0.51.0 or newer serves it as a preview, so it may change. A few notes:
+
+- `path` is `<name>`, or `<costObject>/<name>` for a project policy. At most one folder level, and DIAL Core derives the policy's `id` and cost object from the path, so neither is an attribute and the provider never sends them.
+- A `budget` needs a `priority` and a `cap` must not have one; the provider checks that at plan time, along with `per` (one of `[]`, `["subject"]`, `["object"]`, `["subject", "object"]`) and `cost` (at least one of `day` and `month`). DIAL Core checks the rest, for example that `quantity` is `cost`, and its message is shown at apply.
+- `object` is a set of deployment names, `@<package>` references, or the single element `*`. DIAL Core returns the names sorted, which is why it is a set. Policy packages are not managed by this provider, so `@<package>` works only for a package created outside Terraform.
+- `subject` rules keep their order and `targets` keep theirs. To match everybody use `{ function = "TRUE", source = "sub" }`; DIAL Core rejects an empty `subject`.
+- `broker`, `harness` and `packages` are not modelled: DIAL Core answers 422 "not supported yet".
+- DIAL Core refuses to delete a policy that an assignment references (409). Reference the policy from the assignment (`policy = aidial_policy.x.path`) so Terraform destroys the assignment first.
+- DIAL Core's API contract lists a 409 for a budget that ties in priority with another budget of its cost object. It showed none on a plain tie in testing, so if you get one, its message names the conflict.
+
+## aidial_policy_assignment
+
+`aidial_policy_assignment` applies a policy to a cost object (`/v1/policy_assignments/{bucket}/{path}`). It is part of the same preview API. A few notes:
+
+- `path` is exactly `<costObject>/<id>`. DIAL Core requires the assignment to carry its cost object and to equal the folder of the path, so the provider sends it and exposes it as the computed `cost_object`.
+- `policy` is the path of an existing policy. DIAL Core answers 422 when it does not exist, or when neither the policy nor the assignment pins a `subject`. A cap that pins its own subject takes no assignment.
+- `expires_at` is an RFC 3339 date-time with an offset. `attached_to` is `<costObject>/<id>` of a budget assignment of the same cost object.
+
+`aidial_policy` and `aidial_policy_assignment` (data sources) read one by `bucket` and `path`. There are no `aidial_file_*` versions: DIAL Core has no static-configuration endpoint for them. See `openspec/specs/policy-resource` and `openspec/specs/policy-assignment-resource` once archived.
+
 ## aidial_global_settings
 
 `aidial_global_settings` manages the DIAL Core global settings, a singleton document (`/v1/settings/{bucket}/global`). The API is a preview and may change. A few notes:
@@ -144,7 +166,7 @@ It returns the same computed attributes as `aidial_model` (`type`, `features`, `
 
 ## Import
 
-The `aidial_role`, `aidial_key`, `aidial_model`, `aidial_route`, `aidial_toolset`, `aidial_interceptor`, `aidial_translator`, `aidial_application`, `aidial_alias` and `aidial_router` resources support import using `<bucket>/<path>`:
+The `aidial_role`, `aidial_key`, `aidial_model`, `aidial_route`, `aidial_toolset`, `aidial_interceptor`, `aidial_translator`, `aidial_application`, `aidial_alias`, `aidial_router`, `aidial_policy` and `aidial_policy_assignment` resources support import using `<bucket>/<path>`:
 
 ```bash
 terraform import aidial_role.example '<bucket>/<path>'
@@ -157,6 +179,8 @@ terraform import aidial_translator.example '<bucket>/<path>'
 terraform import aidial_application.example '<bucket>/<path>'
 terraform import aidial_alias.example '<bucket>/<path>'
 terraform import aidial_router.example '<bucket>/<path>'
+terraform import aidial_policy.example '<bucket>/<path>'              # keeps a cost-object folder: platform/team-a/budget
+terraform import aidial_policy_assignment.example '<bucket>/<path>'  # path is <costObject>/<id>
 terraform import aidial_global_settings.example platform   # singleton: the ID is the bucket
 ```
 

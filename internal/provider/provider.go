@@ -88,6 +88,8 @@ func (p *AidialProvider) Resources(_ context.Context) []func() resource.Resource
 		func() resource.Resource { return &applicationResource{} },
 		func() resource.Resource { return &routerResource{} },
 		func() resource.Resource { return &globalSettingsResource{} },
+		func() resource.Resource { return &policyResource{} },
+		func() resource.Resource { return &policyAssignmentResource{} },
 	}
 }
 func (p *AidialProvider) DataSources(_ context.Context) []func() datasource.DataSource {
@@ -113,5 +115,7 @@ func (p *AidialProvider) DataSources(_ context.Context) []func() datasource.Data
 		func() datasource.DataSource { return &fileRouterDataSource{} },
 		func() datasource.DataSource { return &globalSettingsDataSource{} },
 		func() datasource.DataSource { return &fileGlobalSettingsDataSource{} },
+		func() datasource.DataSource { return &policyDataSource{} },
+		func() datasource.DataSource { return &policyAssignmentDataSource{} },
 	}
 }
