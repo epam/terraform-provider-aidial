@@ -2,7 +2,8 @@
 
 This provider manages [DIAL Core](https://github.com/epam/ai-dial-core) resources (roles, API keys, models, routes, schemas, toolsets, interceptors, translators, applications, aliases and routers) and reads buckets and statically configured deployments, through the DIAL Core API.
 
-- Registry: [`epam/aidial`](https://registry.terraform.io/providers/epam/aidial)
+- Terraform Registry: [`epam/aidial`](https://registry.terraform.io/providers/epam/aidial)
+- OpenTofu Registry: [`epam/aidial`](https://search.opentofu.org/provider/epam/aidial/latest)
 - Documentation: [`docs/`](docs/) (also rendered on the Registry)
 - Contributing, local builds and releasing: [CONTRIBUTING.md](CONTRIBUTING.md)
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
@@ -19,7 +20,7 @@ This provider manages [DIAL Core](https://github.com/epam/ai-dial-core) resource
 
 ## Installation
 
-Terraform 1.5 or later is required. Declare the provider and configure it. Terraform downloads and verifies it from the Registry on `terraform init`.
+Terraform 1.5 or later, or OpenTofu 1.6 or later, is required. Declare the provider and configure it. Terraform downloads and verifies it from the Registry on `terraform init`.
 
 ```hcl
 terraform {
