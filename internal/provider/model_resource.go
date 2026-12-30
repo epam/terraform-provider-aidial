@@ -77,9 +77,23 @@ type modelResourceModel struct {
 	CatalogProperties types.Dynamic `tfsdk:"catalog_properties"`
 }
 
-// modelInterfaceTypes are the keys DIAL Core accepts in a model's interfaces
-// (the InterfaceType enum of the OpenAPI contract).
+// modelInterfaceTypes are the built-in interface types: the InterfaceType enum
+// of the OpenAPI contract. It is the set a translator can convert, so it
+// limits translator `in` and `out` (and aidial_translator); DIAL Core answers
+// 400 for any other value there. The keys of an `interfaces` map accept more,
+// see deploymentInterfaceKeys.
 var modelInterfaceTypes = []string{"openaiChatCompletions", "openaiEmbeddings", "openaiResponses", "anthropicMessages"}
+
+// decisionInterfaceKeys are the interfaces DIAL Core 0.51.10 serves from the
+// `interfaces` declaration alone (InterfaceDefinition upstream). They are not
+// in the OpenAPI contract's InterfaceType enum. Core stores any key, so this
+// list is the only guard against a typo; a translator cannot serve them (Core
+// answers 422), and the provider leaves that to Core.
+var decisionInterfaceKeys = []string{"openaiDecisions", "geminiDecisions", "typesafeSystemOne"}
+
+// deploymentInterfaceKeys are the keys the `interfaces` map accepts on every
+// resource that has it: the built-in types and the decision interfaces.
+var deploymentInterfaceKeys = append(append([]string{}, modelInterfaceTypes...), decisionInterfaceKeys...)
 
 type modelInterfaceModel struct {
 	BaseURL        types.String `tfsdk:"base_url"`

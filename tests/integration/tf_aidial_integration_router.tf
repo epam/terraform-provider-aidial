@@ -11,6 +11,10 @@ resource "aidial_router" "tf_aidial_integration_router_proxy" {
     openaiChatCompletions = {
       base_url = "http://router.example.invalid/chat"
     }
+    # Decision API, served from DIAL Core 0.51.10.
+    typesafeSystemOne = {
+      base_url = "http://router.example.invalid/systemone"
+    }
   }
 
   default_headers = {

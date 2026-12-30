@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- `interfaces` accepts the keys `openaiDecisions`, `geminiDecisions` and `typesafeSystemOne` on `aidial_model`, `aidial_toolset`, `aidial_interceptor`, `aidial_application` and `aidial_router`. They are the decision APIs (OpenAI, Gemini and TypeSafe System One) that DIAL Core 0.51.10 serves from a deployment's `interfaces` entry. Before, the provider rejected them at plan time, although DIAL Core accepts and returns them. Each entry takes the same attributes as the others (`base_url`, `override_paths`, `default_headers`). Older DIAL Core versions store these keys without serving them, so they have an effect from 0.51.10 only. A translator cannot serve a decision interface: `translator.in` and `translator.out` (and `aidial_translator`) still accept only the four built-in types, and `mode = "translator"` on a decision key is refused by DIAL Core with a 422, not at plan time. The provider still rejects every other `interfaces` key, because DIAL Core stores any key and would otherwise keep a misspelled one without serving it.
+
+### Changed
+
+- The OpenAPI contract, the default Core image for tests and the stub Core in `stub/docker-compose.yml` are now DIAL Core 0.51.10 (the upstream document still says `0.51.9` in `info.version` for that tag). The integration and acceptance tests pass against it. The contract adds no attribute to a resource the provider manages, and the minimum DIAL Core version stays 0.51.0.
+
 ## 0.3.10 - 2026-12-11
 
 ### Added
