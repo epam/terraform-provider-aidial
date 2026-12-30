@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- `interfaces` accepts the keys `openaiDecisions`, `geminiDecisions` and `typesafeSystemOne` on `aidial_model`, `aidial_toolset`, `aidial_interceptor`, `aidial_application` and `aidial_router`. They are the decision APIs (OpenAI, Gemini and TypeSafe System One) that DIAL Core 0.51.10 serves from a deployment's `interfaces` entry. Before, the provider rejected them at plan time, although DIAL Core accepts and returns them. Each entry takes the same attributes as the others (`base_url`, `override_paths`, `default_headers`). Older DIAL Core versions store these keys without serving them, so they have an effect from 0.51.10 only. A translator cannot serve a decision interface: `translator.in` and `translator.out` (and `aidial_translator`) still accept only the four built-in types, and `mode = "translator"` on a decision key is refused by DIAL Core with a 422, not at plan time. The provider still rejects every other `interfaces` key, because DIAL Core stores any key and would otherwise keep a misspelled one without serving it.
+- `aidial_plugin` resource and `aidial_plugin` and `aidial_file_plugin` data sources for the DIAL Core plugin API (`/v1/plugins`, a preview API that may change): a named instance of plugin code and its settings, which a model, application or interceptor serves an interface through with a `dial-plugin://<name>` base URL. DIAL Core ships no plugin code of its own, so `plugin_id` must name code that your DIAL Core loads from a jar at start, and DIAL Core checks `plugin_id` and `settings` against that code on every write (422 for an unknown id or rejected settings; the provider repeats neither check). `aidial_plugin` takes `bucket` (`platform` only) and `path` (a single name, no `/`), a required `plugin_id`, an optional free-form `settings` object (handled like `defaults`, so an unset value stays null although DIAL Core returns `{}`) and computes `url` (`dial-plugin://<path>`), which can be used as an `interfaces` entry's `base_url` so Terraform creates the plugin first. It is imported by `<bucket>/<path>`. DIAL Core lets a plugin be deleted while a deployment still names it. `aidial_file_plugin` reads a plugin from the static configuration by `name`. Needs DIAL Core 0.51.0 or newer (checked against 0.51.10). The throwaway Core of the integration and acceptance tests now runs with `config.write.softValidation`, because it loads no plugin code and DIAL Core would otherwise refuse every plugin write.
+
+### Changed
+
+- The OpenAPI contract, the default Core image for tests and the stub Core in `stub/docker-compose.yml` are now DIAL Core 0.51.10 (the upstream document still says `0.51.9` in `info.version` for that tag). The integration and acceptance tests pass against it. The contract adds no attribute to a resource the provider manages, and the minimum DIAL Core version stays 0.51.0.
+
 ## 0.3.10 - 2026-12-11
 
 ### Added

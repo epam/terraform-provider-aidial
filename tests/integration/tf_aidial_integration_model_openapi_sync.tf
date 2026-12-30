@@ -21,6 +21,14 @@ resource "aidial_model" "tf_aidial_integration_model_openapi_sync" {
     anthropicMessages = {
       base_url = "http://bedrock-adapter.example"
     }
+    # Decision APIs, served from DIAL Core 0.51.10.
+    openaiDecisions = {
+      base_url        = "http://decisions-adapter.example"
+      default_headers = { "X-Test" = "1" }
+    }
+    geminiDecisions = {
+      base_url = "http://gemini-decisions-adapter.example"
+    }
   }
 
   upstreams = [

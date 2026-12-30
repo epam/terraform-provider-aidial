@@ -46,6 +46,8 @@ The provider uses these endpoints:
 - `GET /v1/admin/config/file/routers/{name}` for the `aidial_file_router` data source (file-sourced routers: no bucket, read-only).
 - `GET|PUT|DELETE /v1/settings/{bucket}/global` for `aidial_global_settings` (preview API; a singleton, `platform` bucket only, camelCase keys).
 - `GET /v1/admin/config/file/settings/global` for the `aidial_file_global_settings` data source (read-only, no arguments).
+- `GET|PUT|DELETE /v1/plugins/{bucket}/{path}` for `aidial_plugin` (preview API in DIAL Core 0.51.0; camelCase keys `pluginId` and `settings`, `platform` bucket only, a single-name path). DIAL Core checks `pluginId` and `settings` against the plugin code it loads, so the test Core in `tests/core` runs with `config.write.softValidation`.
+- `GET /v1/admin/config/file/plugins/{name}` for the `aidial_file_plugin` data source (file-sourced plugins: no bucket, read-only).
 
 Every request uses the `Api-Key` header. `GET` returns `404` for a missing resource (treated as absent, not an error); `DELETE` treats `404` as a successful no-op; `PUT` on save returns only `{"name": ...}`, so every create/update re-reads the resource via `GET` to obtain the authoritative state. DIAL Core also supports `If-Match`/`If-None-Match`/`ETag`/`304`/`412` optimistic-concurrency headers on all three mutating operations for models and routes; the provider does not currently send or interpret them (see `openspec/model-client` and `openspec/route-client`).
 

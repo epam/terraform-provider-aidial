@@ -195,9 +195,9 @@ func interfacesResourceAttribute() schema.Attribute {
 	return schema.MapNestedAttribute{
 		Optional:    true,
 		Computed:    true,
-		Description: "Per-interface deployment configuration, keyed by DIAL Core interface type: `" + strings.Join(modelInterfaceTypes, "`, `") + "`. The keys are Core's camelCase names and are sent as written; the attributes inside each entry use snake_case.",
+		Description: "Per-interface deployment configuration, keyed by DIAL Core interface type: `" + strings.Join(deploymentInterfaceKeys, "`, `") + "`. `" + strings.Join(decisionInterfaceKeys, "`, `") + "` are served from DIAL Core 0.51.10; older versions store them without serving them, and a translator cannot serve them. The keys are Core's camelCase names and are sent as written; the attributes inside each entry use snake_case.",
 		Validators: []validator.Map{
-			mapvalidator.KeysAre(stringvalidator.OneOf(modelInterfaceTypes...)),
+			mapvalidator.KeysAre(stringvalidator.OneOf(deploymentInterfaceKeys...)),
 			interfaceTranslatorValidator{},
 		},
 		NestedObject: schema.NestedAttributeObject{

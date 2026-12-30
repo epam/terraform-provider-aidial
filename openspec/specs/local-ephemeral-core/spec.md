@@ -30,11 +30,19 @@ The repository SHALL define a throwaway DIAL Core and its Valkey once, as a dock
 - **THEN** Core rejects it
 
 ### Requirement: Core version is selectable
-The Core image tag SHALL be taken from the `CORE_VERSION` environment variable and SHALL default to `latest`.
+The Core image tag SHALL be taken from the `CORE_VERSION` environment variable. When the start command is `scripts/core.sh` (and so `make core-up`, `make test-integration`, `make testacc` and the CI integration job), it SHALL default to the release tag recorded in `openapicore/SOURCE.md`; when the compose file is started directly, it SHALL default to `latest`.
 
 #### Scenario: Pinned version
 - **WHEN** a contributor runs the start command with `CORE_VERSION=0.48.1`
 - **THEN** the `epam/ai-dial-core:0.48.1` image is started
+
+#### Scenario: Default through the scripts
+- **WHEN** a contributor runs `scripts/core.sh up` with `CORE_VERSION` unset
+- **THEN** the image tag is the one `scripts/core.sh` records as `DEFAULT_CORE_VERSION`, which `make openapi TAG=<tag>` keeps equal to the tag of `openapicore/SOURCE.md`
+
+#### Scenario: Default through plain compose
+- **WHEN** `docker compose -f tests/core/docker-compose.yml up` is run with `CORE_VERSION` unset
+- **THEN** the `epam/ai-dial-core:latest` image is started
 
 #### Scenario: Unknown version
 - **WHEN** `CORE_VERSION` names a tag that cannot be pulled
@@ -109,3 +117,18 @@ The shared Core definition SHALL set `toolsets.security.allowedRedirectUris` to 
 #### Scenario: Registration reaches the discovery fetch
 - **WHEN** an application with an OAUTH external service and an unreachable `discovery_url` is applied to the ephemeral Core
 - **THEN** Core fails at the discovery fetch (`Connection failed`), not at the redirect URI check
+
+### Requirement: Core accepts plugin entities without plugin code
+The throwaway Core defined in `tests/core/docker-compose.yml` SHALL set `config.write.softValidation` to `true`, so that it stores a plugin entity whose `pluginId` no loaded plugin code declares. It SHALL load no plugin code.
+
+#### Scenario: Plugin with an id that has no code
+- **WHEN** a plugin is written with `pluginId` set to an id no loaded code declares
+- **THEN** Core stores it and returns it with `pluginId` and `settings` unchanged, instead of answering 422
+
+#### Scenario: Shared by every runner
+- **WHEN** the integration job, `make test-integration` or `make testacc` starts the Core
+- **THEN** the same compose file, and so the same setting, is used
+
+#### Scenario: Other checks still hold
+- **WHEN** the integration and acceptance suites run against this Core
+- **THEN** every test that expects Core to refuse an invalid write still passes

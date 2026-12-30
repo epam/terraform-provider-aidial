@@ -87,7 +87,7 @@ variable "toolset_client_secret" {
 - `icon_url` (String) URL of the toolset icon.
 - `input_attachment_types` (Set of String) MIME types of accepted input attachments.
 - `interceptors` (Set of String) Interceptors applied to requests.
-- `interfaces` (Attributes Map) Per-interface deployment configuration, keyed by DIAL Core interface type: `openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses`, `anthropicMessages`. The keys are Core's camelCase names and are sent as written; the attributes inside each entry use snake_case. (see [below for nested schema](#nestedatt--interfaces))
+- `interfaces` (Attributes Map) Per-interface deployment configuration, keyed by DIAL Core interface type: `openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses`, `anthropicMessages`, `openaiDecisions`, `geminiDecisions`, `typesafeSystemOne`. `openaiDecisions`, `geminiDecisions`, `typesafeSystemOne` are served from DIAL Core 0.51.10; older versions store them without serving them, and a translator cannot serve them. The keys are Core's camelCase names and are sent as written; the attributes inside each entry use snake_case. (see [below for nested schema](#nestedatt--interfaces))
 - `intro` (String) Introductory text shown for the toolset.
 - `max_input_attachments` (Number) Maximum number of attachments in one request.
 - `max_retry_attempts` (Number) Maximum number of retry attempts. DIAL Core defaults to 1.

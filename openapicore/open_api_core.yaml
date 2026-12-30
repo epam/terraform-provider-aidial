@@ -57,7 +57,7 @@ info:
     DIAL Core adds the `X-DIAL-DEPLOYMENT-ID` header with the name of the called deployment to every request it forwards to a deployment, whatever the interface mode. When the deployment has `overrideName`, the path and `X-DIAL-OVERRIDE-NAME` carry that name, and this header still carries the DIAL deployment name.
 
     DIAL Core always sets this header itself, so a value sent by a client is overwritten and never reaches the deployment.
-  version: 0.51.0-rc.6
+  version: 0.51.9
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0.html
@@ -427,6 +427,97 @@ paths:
                 $ref: "#/components/schemas/ErrorData"
         "404":
           description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+  /gemini/v1beta/decisions:
+    post:
+      tags:
+      - LLM
+      summary: /gemini/v1beta/decisions
+      operationId: postGeminiDecisions
+      parameters:
+      - name: Content-Type
+        in: header
+        description: Must be application/json
+        required: true
+        schema:
+          type: string
+      - name: X-DIAL-CACHE-POLICY
+        in: header
+        description: Upstream selection policy for prompt-caching deployments (availability-priority or cache-priority).
+        required: false
+        schema:
+          type: string
+          enum:
+          - availability-priority
+          - cache-priority
+      - name: X-UPSTREAM-ID
+        in: header
+        description: "Pin the request to one configured upstream, matched by upstream id"
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProxyRequest"
+        required: true
+      responses:
+        "200":
+          description: Success
+          headers:
+            X-UPSTREAM-ATTEMPTS:
+              description: Number of upstream attempts performed before returning the response
+              required: false
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProxyResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: "Forbidden. A user's own call that needs the user's consent to the star of the application, or of an application it declares in `dependencies`, before anything starts gives an error with `error.code` `resource_consent_required` and `error.applications`, the ids to send to `POST /v1/consent/{id}`"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "415":
+          description: Unsupported Media Type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "502":
+          description: Bad Gateway - failed to connect to upstream server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "503":
+          description: "The engine is currently overloaded, please try again later."
           content:
             application/json:
               schema:
@@ -1885,6 +1976,97 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorData"
+  /openai/v1/decisions:
+    post:
+      tags:
+      - LLM
+      summary: /openai/v1/decisions
+      operationId: postOpenaiDecisions
+      parameters:
+      - name: Content-Type
+        in: header
+        description: Must be application/json
+        required: true
+        schema:
+          type: string
+      - name: X-DIAL-CACHE-POLICY
+        in: header
+        description: Upstream selection policy for prompt-caching deployments (availability-priority or cache-priority).
+        required: false
+        schema:
+          type: string
+          enum:
+          - availability-priority
+          - cache-priority
+      - name: X-UPSTREAM-ID
+        in: header
+        description: "Pin the request to one configured upstream, matched by upstream id"
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProxyRequest"
+        required: true
+      responses:
+        "200":
+          description: Success
+          headers:
+            X-UPSTREAM-ATTEMPTS:
+              description: Number of upstream attempts performed before returning the response
+              required: false
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProxyResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: "Forbidden. A user's own call that needs the user's consent to the star of the application, or of an application it declares in `dependencies`, before anything starts gives an error with `error.code` `resource_consent_required` and `error.applications`, the ids to send to `POST /v1/consent/{id}`"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "415":
+          description: Unsupported Media Type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "502":
+          description: Bad Gateway - failed to connect to upstream server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "503":
+          description: "The engine is currently overloaded, please try again later."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
   /openai/v1/responses:
     post:
       tags:
@@ -2163,6 +2345,97 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
       x-preview: true
+  /typesafe/v1/systemone:
+    post:
+      tags:
+      - LLM
+      summary: /typesafe/v1/systemone
+      operationId: postTypesafeSystemOne
+      parameters:
+      - name: Content-Type
+        in: header
+        description: Must be application/json
+        required: true
+        schema:
+          type: string
+      - name: X-DIAL-CACHE-POLICY
+        in: header
+        description: Upstream selection policy for prompt-caching deployments (availability-priority or cache-priority).
+        required: false
+        schema:
+          type: string
+          enum:
+          - availability-priority
+          - cache-priority
+      - name: X-UPSTREAM-ID
+        in: header
+        description: "Pin the request to one configured upstream, matched by upstream id"
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProxyRequest"
+        required: true
+      responses:
+        "200":
+          description: Success
+          headers:
+            X-UPSTREAM-ATTEMPTS:
+              description: Number of upstream attempts performed before returning the response
+              required: false
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProxyResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "403":
+          description: "Forbidden. A user's own call that needs the user's consent to the star of the application, or of an application it declares in `dependencies`, before anything starts gives an error with `error.code` `resource_consent_required` and `error.applications`, the ids to send to `POST /v1/consent/{id}`"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "415":
+          description: Unsupported Media Type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "500":
+          description: The server had an error while processing your request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "502":
+          description: Bad Gateway - failed to connect to upstream server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+        "503":
+          description: "The engine is currently overloaded, please try again later."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
   /v1/admin-consent/{deployment_id}:
     get:
       tags:
@@ -4577,7 +4850,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -5445,7 +5718,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -5547,7 +5820,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -5610,7 +5883,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -6367,6 +6640,8 @@ paths:
                 format: binary
         "401":
           description: Invalid Authentication
+        "403":
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
       x-codeSamples:
       - lang: cURL
         label: CURL
@@ -6452,7 +6727,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -6514,7 +6789,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -7520,7 +7795,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -7703,7 +7978,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -7788,7 +8063,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -8362,7 +8637,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -8446,7 +8721,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -8891,7 +9166,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -9034,7 +9309,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -13505,7 +13780,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -13596,7 +13871,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -13667,7 +13942,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -13739,7 +14014,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -13856,7 +14131,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -13921,7 +14196,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -15256,7 +15531,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -15347,7 +15622,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -15418,7 +15693,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -16012,7 +16287,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17143,7 +17418,7 @@ paths:
         "400":
           description: Bad request - limit out of range
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17210,7 +17485,7 @@ paths:
         "400":
           description: Bad request - limit out of range
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17273,7 +17548,7 @@ paths:
         "400":
           description: Bad request - limit out of range
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17340,7 +17615,7 @@ paths:
         "400":
           description: Bad request - limit out of range
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17400,7 +17675,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17462,7 +17737,7 @@ paths:
         "400":
           description: Bad request - invalid content type or malformed request
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17518,7 +17793,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17557,7 +17832,7 @@ paths:
         "400":
           description: Path is a folder; use metadata listing
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17599,7 +17874,7 @@ paths:
         "400":
           description: Bad request - the folder already exists or a resource/folder name collision was detected
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17651,7 +17926,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17720,7 +17995,7 @@ paths:
                 type: string
                 format: binary
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17788,7 +18063,7 @@ paths:
         "400":
           description: Bad request - invalid content type or malformed request
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17854,7 +18129,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -17924,7 +18199,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -18004,7 +18279,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -18074,7 +18349,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -18113,7 +18388,7 @@ paths:
         "400":
           description: Path is a folder; use metadata listing
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -18155,7 +18430,7 @@ paths:
         "400":
           description: Bad request - the folder already exists or a resource/folder name collision was detected
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -18207,7 +18482,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -18282,7 +18557,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -18356,7 +18631,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -18428,7 +18703,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
         "403":
-          description: Forbidden
+          description: "Forbidden. A read, write or listing with the per-request key of an application, in a user's call, that a consent of the user to the application would allow gives an error with `error.code` `resource_consent_required` and `error.applications`, the id to send to `POST /v1/consent/{id}`"
           content:
             application/json:
               schema:
@@ -21542,6 +21817,11 @@ components:
       type: object
       additionalProperties:
         $ref: "#/components/schemas/Plugin"
+    MapStringResourceConsentStatus:
+      type: object
+      description: "What covers the resource entries of each application of the declared chain other than this one and its alias target, that the caller may call with their own rights. Keyed by the id the chain declares the application under, an alias's included: the id to post the consent to. Absent when there is none."
+      additionalProperties:
+        $ref: "#/components/schemas/ResourceConsentStatus"
     MapStringRole:
       type: object
       additionalProperties:
@@ -22458,6 +22738,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ResourceConsentStatusEntry"
+        application:
+          description: "The application's name, in a status of `dependencyResourceConsentStatus`; absent in `resourceConsentStatus`."
+          type: string
     ResourceConsentStatusEntry:
       type: object
       properties:
@@ -22479,6 +22762,9 @@ components:
         url:
           description: "As declared, or `*`."
           type: string
+        required:
+          description: True for an entry the application declares `required`; absent otherwise.
+          type: boolean
     ResourceDependency:
       description: |
         A declared resource dependency — a request, not a grant. The record carries no access of its own; at request start Core verifies the initiator's reach and the required admin consent, and only then bakes the grant into the per-request key the app holds.
@@ -22793,11 +23079,14 @@ components:
       type: object
       properties:
         accepted:
+          description: "Whether the stored deployment consent covers the document, or nothing in the chain requires one. It says nothing about resources: an uncovered entry, `required` ones included, shows in `resourceConsentStatus` and `dependencyResourceConsentStatus`."
           type: boolean
         consent:
           $ref: "#/components/schemas/Consent"
         resourceConsentStatus:
           $ref: "#/components/schemas/ResourceConsentStatus"
+        dependencyResourceConsentStatus:
+          $ref: "#/components/schemas/MapStringResourceConsentStatus"
     RevokeResourcesRequest:
       type: object
       properties:
@@ -23669,6 +23958,9 @@ components:
             $ref: "#/components/schemas/UserBudgetsBudget"
         defaultBudget:
           type: string
+        costObject:
+          type: string
+          description: "The cost object whose budgets the caller's model calls are charged to: only the `budgets` entries with this `costObject` can pay them. Absent when spending limits are off or the caller is an API key."
     UserBudgetsBudget:
       type: object
       properties:
@@ -23698,6 +23990,12 @@ components:
             $ref: "#/components/schemas/UserBudgetsSlice"
         windows:
           $ref: "#/components/schemas/UserBudgetsWindows"
+        policy:
+          type: string
+          description: "The path of the budget's policy. It changes when the assignment is pointed at another policy, `budget` does not."
+        priority:
+          type: integer
+          description: "The priority of the budget's policy, lower first."
     UserBudgetsCap:
       type: object
       properties:
@@ -23783,6 +24081,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BudgetStats"
+          deprecated: true
+          description: "Deprecated: use `GET /v1/user/budgets`, which lists the same budgets with their instance ids, policies, priorities, default marks and caps. Still returned unchanged; it will be removed in a later release."
         costObject:
           type: string
           description: "The cost object whose budgets the caller's model calls are charged to: only the `budgets` entries with this `costObject` can be charged. Absent when spending limits are off or the caller is an API key."
