@@ -32,9 +32,12 @@ configs:
   core_config:
     content: |
       {"keys":{"ci-check-key":{"project":"ci","role":"admin"}},"roles":{"admin":{"limits":{}},"default":{"limits":{}}}}
+  # config.write.softValidation: this Core loads no plugin code, so without it every write of a plugin
+  # entity (aidial_plugin) is refused with 422 "No plugin provider of id ... is loaded". It is shared by
+  # CI, `make test-integration` and `make testacc`, so those runs also relax Core's other reference checks.
   core_settings:
     content: |
-      {"config":{"files":["/opt/core/config.json"]},
+      {"config":{"files":["/opt/core/config.json"],"write":{"softValidation":true}},
        "identityProviders":{"github":{"jwksUrl":"https://token.actions.githubusercontent.com/.well-known/jwks","issuerPattern":"^https://token\\.actions\\.githubusercontent\\.com$$","rolePath":"repository","rolesDelimiter":" ","audience":"aidial-ci"}},
        "encryption":{"secret":"ci-secret","key":"ci-key"},
        "toolsets":{"security":{"allowedRedirectUris":["https://example.test/callback"]}},
